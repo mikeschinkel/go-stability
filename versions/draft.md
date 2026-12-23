@@ -20,7 +20,7 @@ We define six levels based on industry research (Apache Flink, Aalyria, GNOME, O
 | Level | What It Means | Minimum Notice | Removal Expectations |
 | --- | --- | --- | --- |
 | **stable** | Production-ready and locked for the current major version. | 18 months | Removal only after notice period, usually in a major release. |
-| **provisional** | Usable but still evolving. | 6 months | Changes allowed after notice, with migration help. |
+| **provisional** | Usable but still evolving. | 6 months | Removal only after notice, with a replacement. |
 | **experimental** | Rapid iteration. | None | Can change or be removed at any time. |
 | **obsolete** | Keep for compatibility, do not use for new code. | N/A | Not removed unless deprecated first. |
 | **deprecated** | Scheduled for removal. | Per RemoveAfter | Removal only after the promised date. |
@@ -56,9 +56,9 @@ We define six levels based on industry research (Apache Flink, Aalyria, GNOME, O
 
 ||                                                                                                                                                                                                                                                                                   |
 |-|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-|**<nobr>Meaning:</nobr>**| This API element may change in minor versions, but with migration support. Guaranteed for **minimum 6 months** before changes.                                                                                                                                    |
-|**<nobr>Time-based guarantee:</nobr>**| <ul><li>If changed/deprecated, consumers get **6 months minimum** to migrate</li><li>Example: Announce change Jan 1, 2024 -> Cannot change before Jul 1, 2024</li><li>Alias/shim provided during transition period</li></ul> |
-|**<nobr>Guarantees:</nobr>**| <ul><li>Won't disappear without warning</li><li>Minimum 6 month notice before changes</li><li>Migration path will be provided</li><li>Alias or shim will be provided during transition</li></ul>                                                                      |
+|**<nobr>Meaning:</nobr>**| This API element may be replaced, with a shorter notice than `stable`. It keeps working for **minimum 6 months** after it is deprecated.                                                                                                                                    |
+|**<nobr>Time-based guarantee:</nobr>**| <ul><li>If deprecated, consumers get **6 months minimum** to migrate</li><li>Example: Deprecated Jan 1, 2024 -> Cannot remove before Jul 1, 2024</li></ul> |
+|**<nobr>Guarantees:</nobr>**| <ul><li>Won't disappear without warning</li><li>Won't change in a breaking way within the current major version. A better design gets a new name, and the old one is deprecated</li><li>Minimum 6 month notice before removal</li><li>Migration path will be provided</li></ul>                                                                      |
 |**<nobr>Consumer action:</nobr>**| Can use in production, monitor deprecation notices                                                                                                                                                                                   |
 |**<nobr>When to use:</nobr>**| <ul><li>Symbol is usable but name might improve</li><li>Abstraction might need refinement</li><li>Want to signal "this might get better, but we'll help you migrate"</li></ul>                                         |
 |**<nobr>Note:</nobr>**| Provisional is intentionally not _"Beta"_ or _"Release Candidate"_ which indicate _versions_, not _stability level guarantees._                                                                                                                                          |
@@ -108,7 +108,7 @@ We define six levels based on industry research (Apache Flink, Aalyria, GNOME, O
 | Level | Minimum Notice Period | Example Timeline |
 |-------|---------------------|------------------|
 | **stable** | **18 months** | Deprecate Jan 1, 2024 → Remove no earlier than Jul 1, 2025 |
-| **provisional** | **6 months** | Announce change Jan 1, 2024 → Change no earlier than Jul 1, 2024 |
+| **provisional** | **6 months** | Deprecate Jan 1, 2024 → Remove no earlier than Jul 1, 2024 |
 | **experimental** | **None** | Can change immediately in any release (still needs changelog) |
 | **obsolete** | N/A | Won't be removed while obsolete. To remove it, deprecate it first, with 18 months of notice |
 | **deprecated** | Per RemoveAfter | Exact date specified in contract |
@@ -504,15 +504,15 @@ How stability levels map to semantic versioning:
 
 **Minor releases (v1.2.0 → v1.3.0):**
 - ✅ Add new stable items
-- ✅ Change provisional items (with migration path, after notice period)
+- ✅ Remove deprecated items that were provisional or experimental (if RemoveAfter date has passed)
 - ✅ Deprecate stable items (with RemoveAfter date)
 - ✅ Remove experimental items
 - ❌ Remove stable or provisional items without proper notice
-- ❌ Breaking changes to stable items
+- ❌ Breaking changes to stable or provisional items
 
 **Major releases (v1.0.0 → v2.0.0):**
 - ✅ Remove deprecated items (if RemoveAfter date has passed)
-- ✅ Breaking changes to stable items
+- ✅ Breaking changes to stable or provisional items
 - ❌ Remove obsolete items that weren't deprecated first
 - ⚠️ Still must honor RemoveAfter dates - can't release v2.0.0 early just to break compatibility
 
@@ -529,7 +529,6 @@ When major version is 0, the **minor** version indicates breaking changes and th
 **Non-breaking changes (v0.4.2 → v0.4.3):**
 - ✅ Fix bugs without changing behavior
 - ✅ Add new stable items
-- ✅ Change provisional items (with migration path, after notice period)
 - ✅ Deprecate stable items (with RemoveAfter date)
 - ✅ Change experimental items
 - ✅ Change internal items

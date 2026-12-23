@@ -427,41 +427,33 @@ func Process(data []byte) error {
     <tr>
       <td valign="top"><strong>Step 1</strong></td>
       <td>
-        <strong>Announce change (v1.5.0, Jan 1, 2024)</strong>
-        <pre><code class="language-go">// Contract:
+        <strong>Add the new version and deprecate the old one (v1.5.0, Jan 1, 2024)</strong>
+        <pre><code class="language-go">// New signature, under a new name
+// Contract:
 // - Stability: provisional
-// - Since: v1.3.0 (2023-10-15)
-// - Note: Will add context.Context parameter in v1.6.0 (no earlier than Jul 1, 2024)
-func FetchData(url string) ([]byte, error) {
+// - Since: v1.5.0 (2024-01-01)
+func FetchDataContext(ctx context.Context, url string) ([]byte, error) {
     // ...
+}
+
+// Old signature, still working
+// Contract:
+// - Stability: deprecated
+// - Since: v1.3.0 (2023-10-15)
+// - Deprecated: v1.5.0 (2024-01-01)
+// - DeprecatedFrom: provisional
+// - RemoveAfter: 2024-07-01
+// - UseInstead: FetchDataContext
+func FetchData(url string) ([]byte, error) {
+    return FetchDataContext(context.Background(), url)
 }</code></pre>
       </td>
     </tr>
     <tr>
       <td valign="top"><strong>Step 2</strong></td>
       <td>
-        <strong>Make change after notice (v1.6.0, Jul 1, 2024 or later)</strong>
-        <pre><code class="language-go">// New signature
-// Contract:
-// - Stability: provisional
-// - Since: v1.6.0 (2024-07-15)
-func FetchData(ctx context.Context, url string) ([]byte, error) {
-    // ...
-}
-
-// Keep compatibility wrapper during transition
-// Contract:
-// - Stability: deprecated
-// - Since: v1.3.0 (2023-10-15)
-// - Deprecated: v1.6.0 (2024-07-15)
-// - DeprecatedFrom: provisional
-// - RemoveAfter: 2025-01-15
-// - RemoveVersion: v2.0.0
-// - UseInstead: FetchData
-// - Note: Can be removed 6 months after it was deprecated
-func FetchDataNoContext(url string) ([]byte, error) {
-    return FetchData(context.Background(), url)
-}</code></pre>
+        <strong>Remove the old one after the notice period</strong><br>
+        Can remove <code>FetchData</code> in v1.7.0 or later, but not before Jul 1, 2024.
       </td>
     </tr>
   </tbody>
