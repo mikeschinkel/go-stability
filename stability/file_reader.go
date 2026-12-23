@@ -19,6 +19,7 @@ type fileReader struct {
 
 	info       File
 	directives int // How many //stability: lines the file has.
+	slots      []draftSlot
 }
 
 // parent is what a member can inherit from: a type, a field that is itself a
@@ -27,6 +28,7 @@ type parent struct {
 	name     string    // Empty for a group.
 	contract *Contract // Nil when it has none.
 	declared bool      // It has a block, even an invalid one.
+	slot     int       // Its place in the file's slots.
 }
 
 func newFileReader(fset *token.FileSet, file *ast.File, rel dt.RelFilepath) *fileReader {
@@ -54,7 +56,7 @@ func (r *fileReader) readFunc(d *ast.FuncDecl) {
 		goto end
 	}
 	if d.Recv == nil {
-		r.addSymbol(Symbol{Name: d.Name.Name, Kind: FuncSymbol}, d.Name, d.Doc, nil)
+		r.addSymbol(Symbol{Name: d.Name.Name, Kind: FuncSymbol}, d.Name, place{d.Pos(), d.Doc}, nil)
 		goto end
 	}
 	receiver = receiverName(d.Recv)
@@ -62,7 +64,7 @@ func (r *fileReader) readFunc(d *ast.FuncDecl) {
 		goto end
 	}
 	// A method is declared on its own, so it needs its own contract.
-	r.addSymbol(Symbol{Name: receiver + "." + d.Name.Name, Kind: MethodSymbol, Parent: receiver}, d.Name, d.Doc, nil)
+	r.addSymbol(Symbol{Name: receiver + "." + d.Name.Name, Kind: MethodSymbol, Parent: receiver}, d.Name, place{d.Pos(), d.Doc}, nil)
 end:
 	return
 }
@@ -108,20 +110,27 @@ func (r *fileReader) readGenDecl(d *ast.GenDecl) {
 		case *ast.ValueSpec:
 			r.readValues(d, s, group)
 		case *ast.TypeSpec:
-			r.readType(s, specDoc(d, s.Doc), group)
+			r.readType(s, specPlace(d, s, s.Doc), group)
 		}
 	}
 end:
 	return
 }
 
-// specDoc returns a declaration's doc comment, which the parser leaves on the
-// GenDecl when there are no parentheses.
-func specDoc(d *ast.GenDecl, doc *ast.CommentGroup) *ast.CommentGroup {
+// place is where a declaration starts and the doc comment above it.
+type place struct {
+	pos token.Pos
+	doc *ast.CommentGroup
+}
+
+// specPlace returns a declaration's place. Without parentheses, the parser
+// leaves the doc comment on the GenDecl.
+func specPlace(d *ast.GenDecl, spec ast.Spec, doc *ast.CommentGroup) (at place) {
+	at = place{spec.Pos(), doc}
 	if !d.Lparen.IsValid() {
-		doc = d.Doc
+		at = place{d.Pos(), d.Doc}
 	}
-	return doc
+	return at
 }
 
 func (r *fileReader) readGroup(d *ast.GenDecl) *parent {
@@ -130,7 +139,8 @@ func (r *fileReader) readGroup(d *ast.GenDecl) *parent {
 
 	sym = Symbol{Name: d.Tok.String() + " group"}
 	declared = r.attach(&sym, d.Doc, nil)
-	return &parent{contract: sym.Contract, declared: declared}
+	r.slots = append(r.slots, draftSlot{place: place{d.Pos(), d.Doc}, name: sym.Name, declared: declared, group: true, parent: noSlot})
+	return &parent{contract: sym.Contract, declared: declared, slot: len(r.slots) - 1}
 }
 
 func (r *fileReader) readValues(d *ast.GenDecl, s *ast.ValueSpec, group *parent) {
@@ -142,18 +152,18 @@ func (r *fileReader) readValues(d *ast.GenDecl, s *ast.ValueSpec, group *parent)
 	}
 	for _, name := range s.Names {
 		if name.IsExported() {
-			r.addSymbol(Symbol{Name: name.Name, Kind: kind}, name, specDoc(d, s.Doc), group)
+			r.addSymbol(Symbol{Name: name.Name, Kind: kind}, name, specPlace(d, s, s.Doc), group)
 		}
 	}
 }
 
-func (r *fileReader) readType(s *ast.TypeSpec, doc *ast.CommentGroup, group *parent) {
+func (r *fileReader) readType(s *ast.TypeSpec, at place, group *parent) {
 	var p *parent
 
 	if !s.Name.IsExported() {
 		goto end
 	}
-	p = r.addSymbol(Symbol{Name: s.Name.Name, Kind: TypeSymbol}, s.Name, doc, group)
+	p = r.addSymbol(Symbol{Name: s.Name.Name, Kind: TypeSymbol}, s.Name, at, group)
 	r.readMembers(s.Type, p)
 end:
 	return
@@ -192,7 +202,7 @@ func (r *fileReader) readField(field *ast.Field, p *parent) {
 	if len(field.Names) == 0 {
 		name = baseName(field.Type)
 		if ast.IsExported(name) {
-			r.addMember(name, FieldSymbol, field.Type, field.Doc, p)
+			r.addMember(name, FieldSymbol, field.Type, place{field.Pos(), field.Doc}, p)
 		}
 		goto end
 	}
@@ -200,7 +210,7 @@ func (r *fileReader) readField(field *ast.Field, p *parent) {
 		if !ident.IsExported() {
 			continue
 		}
-		self = r.addMember(ident.Name, FieldSymbol, ident, field.Doc, p)
+		self = r.addMember(ident.Name, FieldSymbol, ident, place{field.Pos(), field.Doc}, p)
 		r.readMembers(field.Type, self)
 	}
 end:
@@ -212,23 +222,24 @@ end:
 func (r *fileReader) readInterfaceMethod(method *ast.Field, p *parent) {
 	for _, ident := range method.Names {
 		if ident.IsExported() {
-			r.addMember(ident.Name, InterfaceMethodSymbol, ident, method.Doc, p)
+			r.addMember(ident.Name, InterfaceMethodSymbol, ident, place{method.Pos(), method.Doc}, p)
 		}
 	}
 }
 
-func (r *fileReader) addMember(name string, kind SymbolKind, node ast.Node, doc *ast.CommentGroup, p *parent) *parent {
-	return r.addSymbol(Symbol{Name: p.name + "." + name, Kind: kind, Parent: p.name}, node, doc, p)
+func (r *fileReader) addMember(name string, kind SymbolKind, node ast.Node, at place, p *parent) *parent {
+	return r.addSymbol(Symbol{Name: p.name + "." + name, Kind: kind, Parent: p.name}, node, at, p)
 }
 
 // addSymbol reads the symbol's contract, adds it to the index, and returns
 // what the symbol's own members can inherit.
-func (r *fileReader) addSymbol(sym Symbol, node ast.Node, doc *ast.CommentGroup, p *parent) *parent {
+func (r *fileReader) addSymbol(sym Symbol, node ast.Node, at place, p *parent) *parent {
 	var declared bool
+	var slot draftSlot
 
 	sym.File = r.rel
 	sym.Line = lineOf(r.fset, node.Pos())
-	declared = r.attach(&sym, doc, p)
+	declared = r.attach(&sym, at.doc, p)
 	if !declared && p != nil && p.declared {
 		r.add(Problem{
 			Kind:    MissingContract,
@@ -239,7 +250,12 @@ func (r *fileReader) addSymbol(sym Symbol, node ast.Node, doc *ast.CommentGroup,
 		sym.reported = true
 	}
 	r.symbols = append(r.symbols, sym)
-	return &parent{name: sym.Name, contract: sym.Contract, declared: declared}
+	slot = draftSlot{place: at, name: sym.Name, method: sym.Kind == MethodSymbol, owner: sym.Parent, declared: declared, parent: noSlot}
+	if p != nil {
+		slot.parent = p.slot
+	}
+	r.slots = append(r.slots, slot)
+	return &parent{name: sym.Name, contract: sym.Contract, declared: declared, slot: len(r.slots) - 1}
 }
 
 func (p *parent) describe() (name string) {

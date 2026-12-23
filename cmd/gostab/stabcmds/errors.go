@@ -9,6 +9,10 @@ var (
 	ErrInvalidDir = errors.New("invalid module directory")
 	// ErrProblemsFound means lint found at least one problem.
 	ErrProblemsFound = errors.New("contract problems found")
+	// ErrInvalidSince means --since is missing or is not a version.
+	ErrInvalidSince = errors.New("invalid --since")
+	// ErrWriteDraft means a drafted file could not be saved.
+	ErrWriteDraft = errors.New("cannot save drafted contracts")
 	// ErrWriteOutput means a command's output could not be written.
 	ErrWriteOutput = errors.New("cannot write output")
 	// ErrInvalidConfig means the module's config file has a bad value.

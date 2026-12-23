@@ -29,6 +29,15 @@ type contractsReader struct {
 	dir      dt.DirPath
 	file     *ContractsFile
 	problems []Problem
+	missing  []missingEntry
+	root     jsonNode
+}
+
+// missingEntry is something a schema or description defines that has no
+// contract: a member of an entry, or a whole command.
+type missingEntry struct {
+	entry   Entry
+	members []string // For a command, all of them.
 }
 
 func newContractsReader(dir dt.DirPath) *contractsReader {
@@ -49,6 +58,7 @@ func (r *contractsReader) read(data []byte) {
 		r.add(MalformedFile, root.line, "", "the file must hold a JSON object")
 		goto end
 	}
+	r.root = root
 	r.readRoot(root)
 	r.checkProtocols()
 	r.checkCommands()
@@ -366,6 +376,7 @@ func (r *contractsReader) checkFormat(entry Entry, members jsonNode) {
 		_, ok = members.member(field)
 		if !ok {
 			r.add(MissingContract, entry.Line, entry.String()+" "+field, `needs its own contract or "inherit" in members, because `+string(entry.Schema)+" defines it")
+			r.missing = append(r.missing, missingEntry{entry: Entry{Kind: entry.Kind, Name: entry.Name, Member: field}})
 		}
 	}
 	for _, m := range members.members {

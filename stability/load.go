@@ -38,7 +38,7 @@ func Load(args LoadArgs) (index *Index, err error) {
 	l := loader{
 		dir:      args.Dir,
 		fset:     token.NewFileSet(),
-		index:    &Index{Version: IndexVersion, Packages: []Package{}},
+		index:    &Index{Version: IndexVersion, Packages: []Package{}, sources: map[dt.RelFilepath]source{}},
 		packages: map[packageKey]*Package{},
 
 		constants: map[packageKey]stringConstants{},
@@ -175,6 +175,7 @@ func (l *loader) loadFile(rel dt.RelFilepath) (err error) {
 	}
 	fr = newFileReader(l.fset, file, rel)
 	fr.read()
+	l.index.sources[rel] = source{text: src, fset: l.fset, file: file, slots: fr.slots, directives: fr.directives}
 	l.addFile(file.Name.Name, fr)
 	l.index.problems = append(l.index.problems, fr.problems...)
 end:
@@ -272,6 +273,8 @@ func (l *loader) loadContracts() (err error) {
 	r = newContractsReader(l.dir)
 	r.read(data)
 	l.index.Contracts = r.file
+	l.index.missing = r.missing
+	l.index.root = r.root
 	l.index.problems = append(l.index.problems, r.problems...)
 end:
 	return err

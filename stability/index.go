@@ -33,6 +33,9 @@ type Index struct {
 
 	problems []Problem
 	calls    []sourceCall
+	sources  map[dt.RelFilepath]source
+	missing  []missingEntry
+	root     jsonNode // The contracts file.
 }
 
 // Package is one package of the module.

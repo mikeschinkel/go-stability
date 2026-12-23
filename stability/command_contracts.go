@@ -62,6 +62,10 @@ func (r *contractsReader) checkUncontracted(entry Entry, commands []describedCom
 		_, found := r.command(command.name)
 		if !found {
 			r.add(MissingContract, entry.Line, string(CommandContract)+" "+command.name, "needs a contract, because "+string(entry.Description)+" describes it")
+			r.missing = append(r.missing, missingEntry{
+				entry:   Entry{Kind: CommandContract, Name: command.name, Description: entry.Description},
+				members: command.members,
+			})
 		}
 	}
 }
@@ -96,6 +100,7 @@ func (r *contractsReader) checkCommand(entry Entry, commands []describedCommand)
 	for _, member := range described.members {
 		if !slices.Contains(members, member) {
 			r.add(MissingContract, entry.Line, entry.String()+" "+member, `needs its own contract or "inherit" in members, because `+string(entry.Description)+" describes it")
+			r.missing = append(r.missing, missingEntry{entry: Entry{Kind: entry.Kind, Name: entry.Name, Member: member}})
 		}
 	}
 	r.checkCommandLevel(entry, described.parent)

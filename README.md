@@ -194,6 +194,25 @@ Exported symbols: 88
 
 If the module has a contracts file, `status` counts its contracts at each level too. `--json` writes the counts as JSON.
 
+### `gostab draft`
+
+`draft` writes the first contracts for a module that has few or none. Everything `lint` would report as having no contract gets an `experimental` one, and members of types, groups and entries get `inherit`. An experimental contract promises nothing, so review the result and raise the level where you want to promise more.
+
+Name the release the contracts start in with `--since`. Without a date, it takes today's. `draft` only lists the files it would change until you add `--write`:
+
+```text
+$ gostab draft --since "v0.2.0 (2027-02-01)"
+extension/hook.go: 4
+.go-stability/contracts.json: 12
+would add 16 contracts to 2 files; run again with --write to add them
+```
+
+It adds only comments to Go files, and it reads the same packages and settings as `lint`. That includes `cover`: text and environment variables get entries only when their kinds are covered. Each package's text becomes one `text` entry named after its directory. Contracts you already have are kept, but `contracts.json` is written out again with two-space indents.
+
+`draft` never changes a file marked `//stability:none`. It lists as skipped what a person has to do: generated files, symbols whose comment already says `Deprecated:`, and declarations that share a line, which leave no place for a comment.
+
+It can't tell which symbols you meant to be `internal`, or which contracts you left out on purpose, and it doesn't fix a contract that breaks the spec.
+
 ### `gostab index`
 
 `index` writes every exported symbol to standard output as JSON, with its file, line and contract. It also lists each file with the spec version it names. A symbol without a contract has `"contract": null`, and one that inherits has `"inherited": true` and a copy of the contract it takes.

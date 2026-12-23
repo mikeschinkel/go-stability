@@ -19,6 +19,8 @@ var (
 	ErrInvalidJSON = errors.New("invalid JSON")
 	// ErrInvalidCover means a kind to cover is not in the spec.
 	ErrInvalidCover = errors.New("cannot cover this kind")
+	// ErrDraft means contracts can't be drafted until a file is fixed.
+	ErrDraft = errors.New("cannot draft contracts")
 	// ErrInvalidTextFunction means a text function is written wrongly.
 	ErrInvalidTextFunction = errors.New("invalid text function")
 

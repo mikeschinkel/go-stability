@@ -1,0 +1,261 @@
+package test
+
+import (
+	"go/format"
+	"go/scanner"
+	"go/token"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mikeschinkel/go-cliutil"
+	"github.com/mikeschinkel/go-stability/stability"
+)
+
+const (
+	draftSince = "v0.2.0 (2026-02-01)"
+	drafted    = "// Contract:\n// - Stability: experimental\n// - Since: " + draftSince + "\n"
+)
+
+// draft drafts contracts for the files, and returns the draft with the files
+// as they would then be.
+func draft(t *testing.T, files map[string]string, cover ...stability.ContractKind) (stability.Draft, map[string]string) {
+	t.Helper()
+	since, err := stability.ParseRelease(draftSince)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := load(t, files).Draft(stability.DraftArgs{Cover: cover, Since: since})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := map[string]string{}
+	for name, text := range files {
+		after[name] = text
+	}
+	for _, file := range got.Files {
+		after[string(file.Path)] = string(file.Content)
+	}
+	return got, after
+}
+
+// goCode returns the file's tokens without its comments.
+func goCode(text string) (code []string) {
+	var s scanner.Scanner
+	fset := token.NewFileSet()
+	s.Init(fset.AddFile("", fset.Base(), len(text)), []byte(text), nil, 0)
+	for {
+		_, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return code
+		}
+		code = append(code, tok.String()+lit)
+	}
+}
+
+func TestDraftSource(t *testing.T) {
+	const spec = "//stability:spec v0.1\n\n"
+	tests := []struct{ name, before, after string }{
+		{"NoComment", "package m\n\nfunc F() {}\n", spec + "package m\n\n" + drafted + "func F() {}\n"},
+		{"Comment", "package m\n\n// F does it.\nfunc F() {}\n", spec + "package m\n\n// F does it.\n//\n" + drafted + "func F() {}\n"},
+		{"BlockComment", "package m\n\n/* F does it. */\nfunc F() {}\n", spec + "package m\n\n/* F does it. */\n//\n" + drafted + "func F() {}\n"},
+		{"Directive", "package m\n\n// F does it.\n//\n//go:noinline\nfunc F() {}\n", spec + "package m\n\n// F does it.\n//\n" + drafted + "//\n//go:noinline\nfunc F() {}\n"},
+		{"DirectiveOnly", "package m\n\n//go:noinline\nfunc F() {}\n", spec + "package m\n\n" + drafted + "//\n//go:noinline\nfunc F() {}\n"},
+		{"PackageComment", "//go:build linux || !linux\n\n// Package m is one.\npackage m\n\nfunc F() {}\n", "//go:build linux || !linux\n\n" + spec + "// Package m is one.\npackage m\n\n" + drafted + "func F() {}\n"},
+		{"HasSpec", spec + "package m\n\n" + drafted + "func F() {}\n\nfunc G() {}\n", spec + "package m\n\n" + drafted + "func F() {}\n\n" + drafted + "func G() {}\n"},
+		{"Members", "package m\n\ntype T struct {\n\tA, B   int\n\tLong   string // Long is long.\n\thidden int\n}\n\nfunc (T) M() {}\n",
+			spec + "package m\n\n" + drafted + "type T struct {\n\t// Contract: inherit\n\tA, B int\n\t// Contract: inherit\n\tLong   string // Long is long.\n\thidden int\n}\n\n" + drafted + "func (T) M() {}\n"},
+		{"Interface", "package m\n\ntype I interface {\n\t// M does it.\n\tM()\n}\n", spec + "package m\n\n" + drafted + "type I interface {\n\t// M does it.\n\t//\n\t// Contract: inherit\n\tM()\n}\n"},
+		{"Group", "package m\n\n// Sizes.\nconst (\n\tA = iota\n\tB\n\tc\n)\n", spec + "package m\n\n// Sizes.\n//\n" + drafted + "const (\n\t// Contract: inherit\n\tA = iota\n\t// Contract: inherit\n\tB\n\tc\n)\n"},
+		{"InternalOwner", spec + "package m\n\n" + strings.Replace(drafted, "experimental", "internal", 1) + "type T int\n\nfunc (T) M() {}\n",
+			spec + "package m\n\n" + strings.Replace(drafted, "experimental", "internal", 1) + "type T int\n\n" + strings.Replace(drafted, "experimental", "internal", 1) + "func (T) M() {}\n"},
+		{"WindowsLines", "package m\r\n\r\nfunc F() {}\r\n", strings.ReplaceAll(spec+"package m\n\n"+drafted+"func F() {}\n", "\n", "\r\n")},
+		{"NothingToDo", "package m\n\nfunc f() {}\n", "package m\n\nfunc f() {}\n"},
+		{"None", "//stability:none\n\npackage m\n\nfunc F() {}\n", "//stability:none\n\npackage m\n\nfunc F() {}\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, after := draft(t, map[string]string{"m.go": tt.before})
+			if after["m.go"] != tt.after {
+				t.Errorf("got:\n%s\nwant:\n%s", after["m.go"], tt.after)
+			}
+			if len(got.Skipped) > 0 {
+				t.Errorf("skipped %v", got.Skipped)
+			}
+			if !slices.Equal(goCode(tt.before), goCode(after["m.go"])) {
+				t.Error("the draft changed the code")
+			}
+			formatted, err := format.Source([]byte(tt.before))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(formatted) == tt.before {
+				formatted, err = format.Source([]byte(after["m.go"]))
+				if err != nil || string(formatted) != after["m.go"] {
+					t.Errorf("the draft isn't formatted: %v", err)
+				}
+			}
+			assertLines(t, lint(t, load(t, after)), []string{})
+			again, _ := draft(t, after)
+			if len(again.Files) > 0 {
+				t.Errorf("a second draft changed %v", again.Files)
+			}
+		})
+	}
+}
+
+func TestDraftSkips(t *testing.T) {
+	tests := []struct {
+		name, text string
+		files      int
+		want       string
+	}{
+		{"Generated", "// Code generated by x. DO NOT EDIT.\n\npackage m\n\nfunc F() {}\n", 0, "m.go:3: the file is generated, so add its contracts to the generator, or mark it //stability:none there"},
+		{"BadSpec", "//stability:spec v9.9\n\npackage m\n\nfunc F() {}\n", 0, "m.go:3: fix the file's //stability: line first"},
+		{"Deprecated", "package m\n\n// F does it.\n//\n// Deprecated: Use G.\nfunc F() {}\n\nfunc G() {}\n", 1, "m.go:6: F: its comment says it is deprecated, so write its contract by hand"},
+		{"OneLine", "package m\n\ntype T struct{ A int }\n", 1, "m.go:3: T.A: it isn't at the start of a line, so there is no place for a comment"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, _ := draft(t, map[string]string{"m.go": tt.text})
+			lines := []string{}
+			for _, skip := range got.Skipped {
+				lines = append(lines, skip.String())
+			}
+			assertLines(t, lines, []string{tt.want})
+			if len(got.Files) != tt.files {
+				t.Errorf("got %d files, want %d", len(got.Files), tt.files)
+			}
+		})
+	}
+}
+
+func TestDraftContractsFile(t *testing.T) {
+	const source = "//stability:none\n\npackage m\n\nimport (\n\t\"errors\"\n\t\"os\"\n)\n\nvar a = errors.New(\"<one>\")\nvar b = errors.New(\"two\")\nvar c = os.Getenv(\"HOME\")\n"
+	const level = `"stability": "experimental",
+      "since": "` + draftSince + `"`
+	cover := []stability.ContractKind{stability.TextContract, stability.EnvContract}
+
+	t.Run("New", func(t *testing.T) {
+		files := map[string]string{"a.go": source, "sub/b.go": strings.Replace(source, "two", "three", 1)}
+		_, after := draft(t, files, cover...)
+		want := `{
+  "spec_version": "v0.1",
+  "contracts": [
+    {
+      "kind": "text",
+      "name": "m",
+      ` + level + `,
+      "members": {
+        "<one>": "inherit",
+        "two": "inherit"
+      }
+    },
+    {
+      "kind": "env",
+      "name": "HOME",
+      ` + level + `
+    },
+    {
+      "kind": "text",
+      "name": "sub",
+      ` + level + `,
+      "members": {
+        "<one>": "inherit",
+        "three": "inherit"
+      }
+    }
+  ]
+}
+`
+		if after[contractsFile] != want {
+			t.Errorf("got:\n%s\nwant:\n%s", after[contractsFile], want)
+		}
+		assertLines(t, lintArgs(t, load(t, after), stability.LintArgs{Cover: cover}), []string{})
+	})
+
+	t.Run("NotCovered", func(t *testing.T) {
+		got, _ := draft(t, map[string]string{"a.go": source})
+		if len(got.Files) > 0 {
+			t.Errorf("drafted %v", got.Files)
+		}
+	})
+
+	t.Run("AddsAndKeeps", func(t *testing.T) {
+		files := map[string]string{
+			"a.go":        source,
+			contractsFile: contracts(`{"kind": "text", "name": "m", "note": "Mine", "stability": "stable", "since": "v0.1.0 (2026-01-02)", "members": {"two": "inherit"}}`),
+		}
+		got, after := draft(t, files, cover...)
+		if len(got.Files) != 1 || got.Files[0].Contracts != 2 {
+			t.Errorf("got %+v", got.Files)
+		}
+		for _, kept := range []string{`"note": "Mine"`, `"stability": "stable"`, `"two": "inherit",
+        "<one>": "inherit"`} {
+			if !strings.Contains(after[contractsFile], kept) {
+				t.Errorf("no %s in\n%s", kept, after[contractsFile])
+			}
+		}
+		assertLines(t, lintArgs(t, load(t, after), stability.LintArgs{Cover: cover}), []string{})
+	})
+
+	t.Run("CommandsAndFormats", func(t *testing.T) {
+		tests := []struct{ name, contracts, file, text string }{
+			{"Commands", contracts(command("tool", "internal", "")), "tool.json", toolDescription},
+			{"Formats", siteFormat(""), "site.schema.json", siteSchema},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				files := map[string]string{"a.go": source, tt.file: tt.text, contractsFile: tt.contracts}
+				if len(lint(t, load(t, files))) == 0 {
+					t.Fatal("nothing is missing")
+				}
+				_, after := draft(t, files)
+				assertLines(t, lint(t, load(t, after)), []string{})
+			})
+		}
+	})
+
+	t.Run("BrokenFile", func(t *testing.T) {
+		_, err := load(t, map[string]string{"a.go": source, contractsFile: "{"}).Draft(stability.DraftArgs{})
+		if err == nil {
+			t.Error("drafted over a broken contracts file")
+		}
+	})
+}
+
+func TestDraftCommand(t *testing.T) {
+	const plain = "package m\n\nfunc F() {}\n"
+	dir := writeModule(t, map[string]string{"m.go": plain})
+	read := func() string {
+		text, err := os.ReadFile(string(dir) + "/m.go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(text)
+	}
+	for _, words := range [][]string{{"draft"}, {"draft", "--since", "soon", "--write"}} {
+		if got := run(t, dir, words...); got.ExitCode == cliutil.ExitSuccess {
+			t.Errorf("%v succeeded", words)
+		}
+	}
+	got := run(t, dir, "draft", "--since", "v0.2.0")
+	if got.ExitCode != 0 || !strings.Contains(got.Stdout, "/m.go: 1\nwould add 1 contract to 1 file;") {
+		t.Errorf("got %d: %s", got.ExitCode, got.Stdout)
+	}
+	if read() != plain {
+		t.Error("draft changed a file without --write")
+	}
+	got = run(t, dir, "draft", "--since", draftSince, "--write")
+	if got.ExitCode != 0 || !strings.Contains(got.Stdout, "added 1 contract to 1 file\n") {
+		t.Errorf("got %d: %s", got.ExitCode, got.Stdout)
+	}
+	if !strings.Contains(read(), drafted) {
+		t.Errorf("got:\n%s", read())
+	}
+	got = run(t, dir, "lint")
+	if got.ExitCode != 0 {
+		t.Errorf("lint after draft: %s", got.Stdout)
+	}
+}

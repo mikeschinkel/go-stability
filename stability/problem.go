@@ -113,6 +113,10 @@ type Problem struct {
 
 // String returns the problem as file:line: symbol: message (kind).
 func (p Problem) String() string {
+	return p.position() + " (" + string(p.Kind) + ")"
+}
+
+func (p Problem) position() string {
 	var sb strings.Builder
 
 	sb.WriteString(string(p.File))
@@ -127,9 +131,6 @@ func (p Problem) String() string {
 		sb.WriteString(": ")
 	}
 	sb.WriteString(p.Message)
-	sb.WriteString(" (")
-	sb.WriteString(string(p.Kind))
-	sb.WriteString(")")
 	return sb.String()
 }
 
