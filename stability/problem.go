@@ -56,6 +56,24 @@ const (
 	UncontractedFile ProblemKind = "uncontracted-file"
 	// UnexpectedContract is a contract in a file marked //stability:none.
 	UnexpectedContract ProblemKind = "unexpected-contract"
+	// MoreStableThanParent is a member whose level promises more than its
+	// parent's does.
+	MoreStableThanParent ProblemKind = "more-stable-than-parent"
+	// MalformedFile is a contracts file that isn't valid JSON, or has a value
+	// of the wrong type.
+	MalformedFile ProblemKind = "malformed-file"
+	// UnknownKind is a contract kind the spec does not define.
+	UnknownKind ProblemKind = "unknown-kind"
+	// DuplicateName is a second contract for one thing in a contracts file.
+	DuplicateName ProblemKind = "duplicate-name"
+	// BadValue is a name or option written wrongly in a contracts file.
+	BadValue ProblemKind = "bad-value"
+	// BadSchema is a format's JSON Schema that is missing or can't be read.
+	BadSchema ProblemKind = "bad-schema"
+	// UnknownMember is a contract for a field the format's schema lacks.
+	UnknownMember ProblemKind = "unknown-member"
+	// UnknownProtocol is a format's protocol that has no contract.
+	UnknownProtocol ProblemKind = "unknown-protocol"
 )
 
 // ProblemKinds returns every kind of problem.
@@ -65,7 +83,9 @@ func ProblemKinds() []ProblemKind {
 		NothingToInherit, UnknownField, DuplicateField, MissingField,
 		FieldNotAllowed, TrailingComment, UnknownLevel, BadVersion, BadDate,
 		WrongOrder, NoticeTooShort, MissingSpecVersion, BadSpecVersion,
-		BadDirective, UncontractedFile, UnexpectedContract,
+		BadDirective, UncontractedFile, UnexpectedContract, MoreStableThanParent,
+		MalformedFile, UnknownKind, DuplicateName, BadValue, BadSchema,
+		UnknownMember, UnknownProtocol,
 	}
 }
 

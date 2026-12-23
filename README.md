@@ -121,6 +121,7 @@ A contract that breaks the spec is reported in every package, whatever the patte
 | `bad-directive` | A `//stability:` line is misspelled, repeated, or below the `package` line |
 | `uncontracted-file` | A file exports symbols, has no contracts, and isn't marked `//stability:none` |
 | `unexpected-contract` | A file marked `//stability:none` has a contract |
+| `more-stable-than-parent` | A field, method or member promises more than its type or parent does |
 | `malformed-contract` | A line doesn't follow the block format |
 | `duplicate-contract` | A doc comment has two contracts |
 | `unattached-contract` | A contract isn't directly above an exported symbol |
@@ -138,6 +139,18 @@ A contract that breaks the spec is reported in every package, whatever the patte
 | `notice-too-short` | `RemoveAfter` is inside the notice period |
 
 `lint` can't see releases, so it doesn't check the 2 minor releases part of a notice period.
+
+`lint` also reads `.go-stability/contracts.json`, if the module has one, and compares each `format` contract with its JSON Schema. It doesn't yet compare `text`, `command` and `env` contracts with the program, so it can't report one that is missing. It reports these problems there, as well as those above that apply:
+
+| Problem | Meaning |
+|---|---|
+| `malformed-file` | The file isn't valid JSON, or a value has the wrong type |
+| `unknown-kind` | A contract's kind isn't in this spec |
+| `duplicate-name` | Two contracts have the same kind and name |
+| `bad-value` | A name or `direction` is written wrongly |
+| `bad-schema` | A format's JSON Schema is missing or can't be read |
+| `unknown-member` | A member isn't a field in the format's schema |
+| `unknown-protocol` | A format names a protocol that has no contract |
 
 ### `go-stability status`
 
@@ -160,7 +173,7 @@ Exported symbols: 88
   no contract        18
 ```
 
-`--json` writes the counts as JSON.
+If the module has a contracts file, `status` counts its contracts at each level too. `--json` writes the counts as JSON.
 
 ### `go-stability index`
 
@@ -191,7 +204,7 @@ problems, err := index.Lint(stability.LintArgs{})
 
 ### Planned
 
-- Contracts for text, file and message formats, CLI commands, protocols and environment variables
+- Compare `text`, `command` and `env` contracts with the program
 - Detect breaking changes since an earlier git tag with `golang.org/x/exp/apidiff`, and apply each symbol's level and notice period
 - Check that changes to contracted symbols have a changelog entry, and draft the missing ones
 

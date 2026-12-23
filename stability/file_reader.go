@@ -270,7 +270,7 @@ func (r *fileReader) attach(sym *Symbol, doc *ast.CommentGroup, p *parent) (decl
 	case b.inherit:
 		more = inherit(sym, b, p)
 	case len(b.fields) > 0 || len(problems) == 0:
-		sym.Contract, more = readContract(b)
+		sym.Contract, more = readContract(b, goSource)
 	}
 	sym.reported = sym.Contract == nil
 	for _, problem := range append(problems, more...) {

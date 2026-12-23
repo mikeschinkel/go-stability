@@ -3,7 +3,6 @@ package stability
 import (
 	"go/ast"
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -61,18 +60,12 @@ end:
 }
 
 func (r *fileReader) readSpecVersion(line int, version SpecVersion) {
-	var message string
-
-	switch {
-	case slices.Contains(SpecVersions(), version):
-		r.info.SpecVersion = version
+	message := version.problem()
+	if message != "" {
+		r.add(Problem{Kind: BadSpecVersion, Line: line, Message: message})
 		goto end
-	case slices.Contains(publishedSpecs, version):
-		message = "spec version " + string(version) + " is no longer supported"
-	default:
-		message = "unknown spec version " + quote(string(version))
 	}
-	r.add(Problem{Kind: BadSpecVersion, Line: line, Message: message + "; this tool reads " + specNames()})
+	r.info.SpecVersion = version
 end:
 	return
 }

@@ -10,6 +10,17 @@ type StatusArgs struct {
 type Status struct {
 	Files   FileStatus   `json:"files"`
 	Symbols SymbolStatus `json:"symbols"`
+	// Contracts is nil when the module has no contracts file.
+	Contracts *EntryStatus `json:"contracts,omitempty"`
+}
+
+// EntryStatus counts what a contracts file covers, members included.
+type EntryStatus struct {
+	Total int `json:"total"`
+	// Levels counts the entries at each level, inherited contracts included.
+	Levels map[Level]int `json:"levels"`
+	// Invalid counts entries with no valid level.
+	Invalid int `json:"invalid"`
 }
 
 // FileStatus counts the files that export a symbol.
@@ -52,6 +63,9 @@ func (x *Index) Status(args StatusArgs) (status Status, err error) {
 			status.add(file, pkg.fileSymbols(file.Path))
 		}
 	}
+	if x.Contracts != nil {
+		status.Contracts = x.Contracts.status()
+	}
 end:
 	return status, err
 }
@@ -86,4 +100,16 @@ func (s *SymbolStatus) add(file File, sym Symbol) {
 	default:
 		s.Missing++
 	}
+}
+
+func (f *ContractsFile) status() *EntryStatus {
+	status := &EntryStatus{Total: len(f.Entries), Levels: map[Level]int{}}
+	for _, entry := range f.Entries {
+		if entry.Contract == nil || entry.Contract.Stability == "" {
+			status.Invalid++
+			continue
+		}
+		status.Levels[entry.Contract.Stability]++
+	}
+	return status
 }

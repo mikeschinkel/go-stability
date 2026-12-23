@@ -28,6 +28,8 @@ type Index struct {
 	Version  int       `json:"version"`
 	Module   string    `json:"module"`
 	Packages []Package `json:"packages"`
+	// Contracts is nil when the module has no contracts file.
+	Contracts *ContractsFile `json:"contracts,omitempty"`
 
 	problems []Problem
 }

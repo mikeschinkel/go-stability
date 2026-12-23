@@ -52,3 +52,25 @@ func lintExamples(t *testing.T, text string) (checked int) {
 	}
 	return checked
 }
+
+var contractsBlockRegex = regexp.MustCompile("(?s)```json\n(\\{\n  \"spec_version\".*?)```")
+
+// TestContractsFileExample lints the spec's example of a contracts file.
+func TestContractsFileExample(t *testing.T) {
+	text, err := os.ReadFile("../versions/draft.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := contractsBlockRegex.FindStringSubmatch(string(text))
+	if m == nil {
+		t.Fatal("the spec has no example of a contracts file")
+	}
+	index := load(t, map[string]string{
+		contractsFile: m[1],
+		"schemas/plugin-request.schema.json": `{"properties": {
+			"site": {"type": "string"},
+			"pages": {"type": "array", "items": {"properties": {"title": {"type": "string"}}}}
+		}}`,
+	})
+	assertLines(t, lint(t, index), []string{})
+}

@@ -34,6 +34,9 @@ func Status(args StatusArgs) (err error) {
 	}
 	printFileStatus(args.Writer, status.Files)
 	printSymbolStatus(args.Writer, status.Symbols)
+	if status.Contracts != nil {
+		printEntryStatus(args.Writer, *status.Contracts)
+	}
 end:
 	return err
 }
@@ -49,11 +52,21 @@ func printFileStatus(w cliutil.Writer, files stability.FileStatus) {
 
 func printSymbolStatus(w cliutil.Writer, symbols stability.SymbolStatus) {
 	w.Printf("Exported symbols: %d\n", symbols.Total)
-	for _, level := range stability.Levels() {
-		printCount(w, string(level), symbols.Levels[level])
-	}
+	printLevels(w, symbols.Levels)
 	printCount(w, "//stability:none", symbols.NoContracts)
 	printCount(w, "no contract", symbols.Missing)
+}
+
+func printEntryStatus(w cliutil.Writer, entries stability.EntryStatus) {
+	w.Printf("Contracts in %s: %d\n", stability.ContractsPath, entries.Total)
+	printLevels(w, entries.Levels)
+	printCount(w, "invalid", entries.Invalid)
+}
+
+func printLevels(w cliutil.Writer, levels map[stability.Level]int) {
+	for _, level := range stability.Levels() {
+		printCount(w, string(level), levels[level])
+	}
 }
 
 func printCount(w cliutil.Writer, name string, count int) {

@@ -381,6 +381,16 @@ func TestProblems(t *testing.T) {
 			want: []string{`m.go:5: the file is marked //stability:none, so it can't have a contract (unexpected-contract)`},
 		},
 		{
+			name: "FieldMoreStableThanType", kind: stability.MoreStableThanParent,
+			src:  "//stability:spec v0.1\n\npackage m\n\n" + block + "type T struct {\n\t// Contract:\n\t// - Stability: stable\n\t// - " + since + "\n\tA int\n}\n",
+			want: []string{`m.go:12: T.A: stable promises more than T, which is experimental (more-stable-than-parent)`},
+		},
+		{
+			name: "MethodMoreStableThanType", kind: stability.MoreStableThanParent,
+			src:  "//stability:spec v0.1\n\npackage m\n\n" + block + "type T int\n\n// Contract:\n// - Stability: provisional\n// - " + since + "\nfunc (T) M() {}\n",
+			want: []string{`m.go:13: T.M: provisional promises more than T, which is experimental (more-stable-than-parent)`},
+		},
+		{
 			name: "FileWithoutContracts", kind: stability.UncontractedFile,
 			src:  "package m\n\nfunc F() {}\n\nfunc G() {}\n",
 			want: []string{`m.go:3: file exports 2 symbols and has no contracts; add them, or put //stability:none above its package line (uncontracted-file)`},
@@ -400,6 +410,9 @@ func TestProblems(t *testing.T) {
 				t.Errorf("the case does not produce %s", tt.kind)
 			}
 		})
+	}
+	for _, tt := range contractsFileCases {
+		seen[tt.kind] = true
 	}
 	for _, kind := range stability.ProblemKinds() {
 		if !seen[kind] {

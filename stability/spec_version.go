@@ -54,6 +54,21 @@ func (v SpecVersion) major() (major string) {
 	return major
 }
 
+// problem says why this package can't read the version, or is "".
+func (v SpecVersion) problem() (message string) {
+	switch {
+	case slices.Contains(SpecVersions(), v):
+		goto end
+	case slices.Contains(publishedSpecs, v):
+		message = "spec version " + string(v) + " is no longer supported"
+	default:
+		message = "unknown spec version " + quote(string(v))
+	}
+	message += "; this tool reads " + specNames()
+end:
+	return message
+}
+
 func newestSpec() SpecVersion {
 	return publishedSpecs[len(publishedSpecs)-1]
 }

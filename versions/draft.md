@@ -286,6 +286,8 @@ type Config struct {
 - A group's contract is the one in the doc comment above `const (`, `var (` or `type (`.
 - A method declared with `func` always needs its own contract.
 
+- A member can't promise more than its parent. In order of what they promise, from least to most, the levels are `internal`; `experimental` and `deprecated`; `provisional`; `stable` and `obsolete`. A `deprecated` member is always allowed. A type is also the parent of its methods. A group is not a parent in this sense, because it only groups things in the source.
+
 ### Parsing Specification
 
 For tooling to parse Contract: blocks:
@@ -343,6 +345,83 @@ A file can have one of these lines, not both.
 
 **This is a team culture concern, not a dictated choice.** 
 - Both approaches are valid and are inteneded to be supported by tooling. Choose what works best for your workflow.
+
+## Contracts Beyond Go Symbols
+
+People also depend on things that aren't Go symbols: messages, files, commands and the text a program prints. Their contracts live in `.go-stability/contracts.json` in the module's root, with the same levels, fields and notice periods:
+
+```json
+{
+  "spec_version": "v0.1",
+  "contracts": [
+    {
+      "kind": "protocol",
+      "name": "example-plugin/1",
+      "stability": "experimental",
+      "since": "v0.2.0 (2027-02-01)"
+    },
+    {
+      "kind": "format",
+      "name": "plugin.request",
+      "schema": "schemas/plugin-request.schema.json",
+      "direction": "written",
+      "protocols": ["example-plugin/1"],
+      "stability": "experimental",
+      "since": "v0.2.0 (2027-02-01)",
+      "members": {
+        "/site": "inherit",
+        "/pages": "inherit",
+        "/pages/*/title": {
+          "stability": "internal",
+          "since": "v0.2.0 (2027-02-01)"
+        }
+      }
+    },
+    {
+      "kind": "env",
+      "name": "EXAMPLE_CONFIG_DIR",
+      "stability": "stable",
+      "since": "v0.1.0 (2027-01-10)"
+    }
+  ]
+}
+```
+
+A contract's fields are the ones a `Contract:` block has, in snake case: `stability`, `since`, `deprecated`, `deprecated_from`, `remove_after`, `remove_version`, `use_instead` and `note`. A name can appear only once in an object, and only one contract can have the same kind and name.
+
+### Kinds
+
+| Kind | What it covers | These changes break it |
+|---|---|---|
+| `text` | Error messages and command output | Any change to the wording, including a typo fix |
+| `format` | JSON messages, config files and data files | See [Formats](#formats) |
+| `command` | A command's arguments, flags and exit codes | Anything that makes a valid command line invalid, or gives it or an exit code a different meaning |
+| `protocol` | One version of the rules two programs follow to talk to each other | Dropping support for it |
+| `env` | An environment variable the program reads, or passes to another program | Removing or renaming it, or changing its meaning |
+
+- A `protocol` name ends in its version: `example-plugin/1`. Each version has its own contract, so an old one can be deprecated while a new one runs beside it.
+- An `env` name holds only letters, digits and `_`.
+
+### Members
+
+`text`, `format` and `command` contracts can list their parts in `members`. Each member is either `"inherit"` or a contract of its own, and can't promise more than its parent.
+
+### Formats
+
+- **`schema`** (required) is the format's JSON Schema file, relative to the module's root. Every field it defines must be a member, and every member must be a field it defines. A `$ref` can point only inside the same file.
+- **`direction`** (required) is `written` when the program writes the format for others to read, `read` when others write it for the program, and `both` when it does both.
+- **`protocols`** lists the protocols the format is part of. Each must have a contract. Dropping one from the list is a break.
+- **Members** are named by their path, written as a [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) in which `*` stands for any item of an array or any key of a map: `/pages/*/title`. A field inside another field inherits from the nearest one above it that is listed, and otherwise from the format.
+
+| Direction | Breaking | Not breaking |
+|---|---|---|
+| `written` | Removing or renaming a field, changing its type or meaning, or no longer always writing it; adding a value to a closed list | Adding a field. Readers must ignore fields they don't know |
+| `read` | Removing or renaming a field, narrowing its type, changing its meaning, or requiring one that was optional; dropping an accepted value | Adding an optional field, or making a required field optional |
+| `both` | Anything that breaks either | Only what breaks neither |
+
+A list of allowed values written as `enum` is closed. To leave it open, so that readers must expect new values, write it as `"anyOf": [{"enum": ["a", "b"]}, {"type": "string"}]`. Adding an optional key to a config file isn't a break, even though an older program may reject the newer file.
+
+TBD: how a `command` describes its command line, and which `text` needs a contract.
 
 ## Semver Boundaries
 

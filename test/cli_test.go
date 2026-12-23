@@ -168,6 +168,24 @@ Exported symbols: 2
 	}
 }
 
+func TestStatusCountsContractsFile(t *testing.T) {
+	got := run(t, writeModule(t, map[string]string{
+		contractsFile: contracts(`{"kind": "env", "name": "X", ` + jsonLevel + `}, {"kind": "env", "name": "Y"}`),
+	}), "status")
+	want := `Contracts in .go-stability/contracts.json: 2
+  stable             0
+  provisional        0
+  experimental       1
+  obsolete           0
+  deprecated         0
+  internal           0
+  invalid            1
+`
+	if got.ExitCode != 0 || !strings.HasSuffix(got.Stdout, want) {
+		t.Errorf("exit %d, stdout:\n%s", got.ExitCode, got.Stdout)
+	}
+}
+
 func TestHelpCommand(t *testing.T) {
 	for _, words := range [][]string{{"help"}, {"help", "lint"}} {
 		got := run(t, writeModule(t, nil), words...)

@@ -15,6 +15,9 @@ var (
 	// ErrNoPackageMatch means a package pattern matches nothing in the module.
 	ErrNoPackageMatch = errors.New("pattern matches no package")
 
+	// ErrInvalidJSON means a file is not one valid JSON value.
+	ErrInvalidJSON = errors.New("invalid JSON")
+
 	// ErrInvalidLevel means a value is not one of the six stability levels.
 	ErrInvalidLevel = errors.New("unknown stability level")
 	// ErrInvalidDate means a value is not a real date written YYYY-MM-DD.

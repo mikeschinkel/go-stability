@@ -51,6 +51,10 @@ func Load(args LoadArgs) (index *Index, err error) {
 			goto end
 		}
 	}
+	err = l.loadContracts()
+	if err != nil {
+		goto end
+	}
 	l.finish()
 	index = l.index
 end:
@@ -220,7 +224,34 @@ func (l *loader) addFile(name string, fr *fileReader) {
 	pkg.Symbols = append(pkg.Symbols, fr.symbols...)
 }
 
+// loadContracts reads the module's contracts file, if it has one.
+func (l *loader) loadContracts() (err error) {
+	var exists bool
+	var data []byte
+	var r *contractsReader
+
+	path := dt.FilepathJoin(l.dir, ContractsPath)
+	exists, err = path.Exists()
+	if err != nil || !exists {
+		goto end
+	}
+	data, err = path.ReadFile()
+	if err != nil {
+		err = NewErr(dt.ErrFailedToReadFile, "file", ContractsPath, err)
+		goto end
+	}
+	r = newContractsReader(l.dir)
+	r.read(data)
+	l.index.Contracts = r.file
+	l.index.problems = append(l.index.problems, r.problems...)
+end:
+	return err
+}
+
 func (l *loader) finish() {
+	for _, pkg := range l.packages {
+		l.index.problems = append(l.index.problems, pkg.checkParents()...)
+	}
 	for _, pkg := range l.packages {
 		slices.SortStableFunc(pkg.Symbols, func(a, b Symbol) int {
 			return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
