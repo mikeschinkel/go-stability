@@ -140,7 +140,7 @@ A contract that breaks the spec is reported in every package, whatever the patte
 
 `lint` can't see releases, so it doesn't check the 2 minor releases part of a notice period.
 
-`lint` also reads `.go-stability/contracts.json`, if the module has one, and compares each `format` contract with its JSON Schema.
+`lint` also reads `.go-stability/contracts.json`, if the module has one, and compares each `format` contract with its JSON Schema and each `command` contract with the file that describes the command.
 
 To find text and environment variables that have no contract, choose the kinds to cover in `.go-stability/config.json`:
 
@@ -154,7 +154,7 @@ To find text and environment variables that have no contract, choose the kinds t
 - **`text`** is every literal string passed to `errors.New`, to the print functions in `fmt` and `log`, to `fmt.Errorf`, or to a `text/template` or `html/template` template's `Parse`. A format string counts as the template it is. `text_functions` adds other functions, by import path or, for a method, by a dot and its name. A contract for text the source no longer has is reported too.
 - **`env`** is every name passed to `os.Getenv`, `os.LookupEnv`, `os.Setenv` or `os.Unsetenv`.
 - `lint` follows constants in the same package. It warns about text and names that are built at run time in a way it can't read. It doesn't read template files.
-- `lint` can't look for commands yet. `format` and `protocol` can be listed, but there is nothing to look for: only the contracts file says which ones exist.
+- `format`, `command` and `protocol` can be listed too. Only the contracts file says which ones exist, so `lint` just checks that there is at least one.
 
 A warning is marked `warning:` and doesn't make `lint` fail. It reports these problems there, as well as those above that apply:
 
@@ -165,7 +165,8 @@ A warning is marked `warning:` and doesn't make `lint` fail. It reports these pr
 | `duplicate-name` | Two contracts have the same kind and name |
 | `bad-value` | A name or `direction` is written wrongly |
 | `bad-schema` | A format's JSON Schema is missing or can't be read |
-| `unknown-member` | A member isn't a field in the format's schema, or a text isn't in the source |
+| `bad-description` | A command's description file is missing or can't be read |
+| `unknown-member` | A contract is for something that isn't in the format's schema, the command's description, or the source's text |
 | `unknown-protocol` | A format names a protocol that has no contract |
 | `unread-value` | Warning: text, or an environment variable's name, is built at run time |
 | `removal-due` | Warning: something deprecated is still there after its `RemoveAfter` date. This applies to Go symbols too |
@@ -222,7 +223,6 @@ problems, err := index.Lint(stability.LintArgs{})
 
 ### Planned
 
-- Compare `command` contracts with the program
 - Detect breaking changes since an earlier git tag with `golang.org/x/exp/apidiff`, and apply each symbol's level and notice period
 - Check that changes to contracted symbols have a changelog entry, and draft the missing ones
 

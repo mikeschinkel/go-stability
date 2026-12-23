@@ -70,7 +70,11 @@ const (
 	BadValue ProblemKind = "bad-value"
 	// BadSchema is a format's JSON Schema that is missing or can't be read.
 	BadSchema ProblemKind = "bad-schema"
-	// UnknownMember is a contract for a field the format's schema lacks.
+	// BadDescription is a command's description file that is missing or can't
+	// be read.
+	BadDescription ProblemKind = "bad-description"
+	// UnknownMember is a contract for something that isn't in the format's
+	// schema, the command's description, or the source's text.
 	UnknownMember ProblemKind = "unknown-member"
 	// UnknownProtocol is a format's protocol that has no contract.
 	UnknownProtocol ProblemKind = "unknown-protocol"
@@ -91,6 +95,7 @@ func ProblemKinds() []ProblemKind {
 		WrongOrder, NoticeTooShort, MissingSpecVersion, BadSpecVersion,
 		BadDirective, UncontractedFile, UnexpectedContract, MoreStableThanParent,
 		MalformedFile, UnknownKind, DuplicateName, BadValue, BadSchema,
+		BadDescription,
 		UnknownMember, UnknownProtocol, UnreadValue, RemovalDue,
 	}
 }

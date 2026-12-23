@@ -51,6 +51,7 @@ func (r *contractsReader) read(data []byte) {
 	}
 	r.readRoot(root)
 	r.checkProtocols()
+	r.checkCommands()
 end:
 	return
 }
@@ -113,7 +114,7 @@ func (r *contractsReader) readEntry(node jsonNode) {
 	var hasMembers bool
 	var b block
 
-	entry = Entry{Line: node.line, Kind: ContractKind(r.text(node, "kind")), Name: r.text(node, "name")}
+	entry = Entry{Line: node.line, Kind: ContractKind(node.textOf("kind")), Name: node.textOf("name")}
 	if !r.checkIdentity(node, entry) {
 		goto end
 	}
@@ -144,13 +145,6 @@ func (r *contractsReader) readEntry(node jsonNode) {
 	}
 end:
 	return
-}
-
-// text returns a string member's value, or "" when it is absent or is not a
-// string.
-func (r *contractsReader) text(node jsonNode, name string) string {
-	value, _ := node.member(name)
-	return value.text
 }
 
 // checkIdentity reports whether the entry has a usable kind and name.
@@ -279,7 +273,7 @@ func (r *contractsReader) contract(b block, owner string) (c *Contract) {
 func (r *contractsReader) readMembers(parent Entry, node jsonNode) {
 	var members []jsonMember
 
-	if node.kind == jsonOther && node.line == 0 {
+	if node.line == 0 {
 		// The contract has no members.
 		goto end
 	}

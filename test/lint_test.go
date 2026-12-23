@@ -414,6 +414,7 @@ func TestProblems(t *testing.T) {
 	for _, tt := range contractsFileCases {
 		seen[tt.kind] = true
 	}
+	seen[stability.BadDescription] = true // See commands_test.go.
 	for _, kind := range warningKinds {
 		seen[kind] = true
 	}

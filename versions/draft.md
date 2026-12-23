@@ -430,7 +430,59 @@ A project chooses which kinds it covers. Choosing one means that everything of t
 
 A list of allowed values written as `enum` is closed. To leave it open, so that readers must expect new values, write it as `"anyOf": [{"enum": ["a", "b"]}, {"type": "string"}]`. Adding an optional key to a config file isn't a break, even though an older program may reject the newer file.
 
-TBD: how a `command` describes its command line.
+### Commands
+
+A `command` contract covers one command. Its `name` includes the commands above it, such as `example plugin add`, and its `description` (required) names a JSON file in the module that says which command lines are valid:
+
+```json
+{
+  "spec_version": "v0.1",
+  "conventions": {"optionArgumentSeparators": [" ", "="]},
+  "command": {
+    "name": "example",
+    "options": [
+      {"name": "--dir", "aliases": ["-d"], "recursive": true, "arguments": [{"name": "path", "type": "path", "default": "."}]}
+    ],
+    "exitCodes": [{"code": 0}, {"code": 1, "description": "The command failed"}],
+    "commands": [
+      {
+        "name": "convert",
+        "arguments": [{"name": "files", "required": true, "arity": {"minimum": 1}}],
+        "options": [{"name": "--dry-run"}, {"name": "--force", "aliases": ["-f"]}],
+        "rules": [{"conflicts": ["--dry-run", "--force"]}]
+      },
+      {"name": "find", "syntax": "find [path...] [expression]"}
+    ]
+  }
+}
+```
+
+- **Every command in the file needs a contract.** Every option, argument and exit code of a command must be a member of its contract, and every member must be one of them. Members are named as the file names them, and an exit code is `exit 1`: `"--dry-run"`, `"files"`, `"exit 1"`. An alias is part of its option.
+- **A command can't promise more** than the command it is under.
+- **It works with any CLI library, or none.** The program, or a test, can write the file. A project should have a test that fails when the file and the program differ, because a tool that reads only the file can't tell.
+
+The file uses the names of the [OpenCLI](https://github.com/spectreconsole/open-cli) draft, version 0.1. An OpenCLI file in JSON can be used as it is once `spec_version` is added; fields that only describe, such as `info` and `examples`, are allowed and mean nothing here.
+
+| Object | Fields that matter here |
+|---|---|
+| The file | `command`, `conventions` |
+| Command | `name`, `aliases`, `options`, `arguments`, `commands`, `exitCodes`, `rules`\*, `syntax`\* |
+| Option | `name`, `aliases`, `required`, `arguments`, `recursive`, `repeatable`\* |
+| Argument | `name`, `required`, `arity`, `acceptedValues`, `type`\*, `default`\* |
+| Exit code | `code` |
+| Conventions | `groupOptions`, `optionArgumentSeparator`, `optionArgumentSeparators`\*, `endOfOptions`\*, `optionsFirst`\* |
+
+Fields marked \* are additions to OpenCLI.
+
+- `recursive` means the commands under this one accept the option too.
+- `repeatable` means the option can be given more than once.
+- `arity` is how many values an argument takes: exactly one without `arity`, and no limit when `arity` has no `maximum`.
+- `acceptedValues` is a closed list. Leave it out if new values may be added, and say so in the contract's `note`.
+- `type` is a name the project chooses, such as `path` or `duration`.
+- A rule is either `{"conflicts": [...]}`, for options that can't be used together, or `{"option": "--a", "requires": ["--b"]}`.
+- `optionArgumentSeparators` lists every separator that works, where OpenCLI allows one, which its draft calls `optionArgumentSeparator` and its schema `optionSeparator`. Both are accepted. `endOfOptions` is the word that ends the options, such as `--`. `optionsFirst` means options must come before arguments.
+- Option names are plain text, so `-name`, `--name` and `/name` all work.
+- `syntax` is for a command whose arguments are a small language, which options and arguments can't describe. It replaces `options`, `arguments` and `rules`, and any change to it is a change to the contract.
 
 ## Semver Boundaries
 

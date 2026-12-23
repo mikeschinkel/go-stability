@@ -16,8 +16,8 @@ type LintArgs struct {
 	// With no patterns, Lint requires contracts in every importable package.
 	Require []string
 	// Cover lists the kinds whose every use in the source must have a contract
-	// in the contracts file. Lint can look for text and env; format and
-	// protocol have nothing to look for, because their contracts are the list.
+	// in the contracts file. Lint can look for text and env. It can't look for
+	// the other kinds, so for them it only needs the file to have a contract.
 	Cover []ContractKind
 	// Today turns on warnings about removals that are due. With no date there
 	// are none.

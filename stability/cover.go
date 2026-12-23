@@ -29,10 +29,24 @@ func (x *Index) checkCovered(cover []ContractKind) (problems []Problem) {
 			})
 		}
 	}
+	for _, kind := range []ContractKind{FormatContract, CommandContract, ProtocolContract} {
+		if slices.Contains(cover, kind) && !x.hasKind(kind) {
+			problems = append(problems, Problem{
+				Kind: MissingContract, File: ContractsPath, Line: 1,
+				Message: "the module covers " + string(kind) + ", but the file has no " + string(kind) + " contract",
+			})
+		}
+	}
 	if slices.Contains(cover, TextContract) {
 		problems = append(problems, x.unusedText()...)
 	}
 	return problems
+}
+
+func (x *Index) hasKind(kind ContractKind) bool {
+	return x.Contracts != nil && slices.ContainsFunc(x.Contracts.Entries, func(entry Entry) bool {
+		return entry.Kind == kind
+	})
 }
 
 func unreadCall(call sourceCall) Problem {
@@ -134,15 +148,11 @@ func CountErrors(problems []Problem) (count int) {
 	return count
 }
 
-// validateCover reports a kind that Lint can't look for yet.
+// validateCover reports a kind the spec does not define.
 func validateCover(cover []ContractKind) (err error) {
 	for _, kind := range cover {
-		switch {
-		case !slices.Contains(ContractKinds(), kind):
+		if !slices.Contains(ContractKinds(), kind) {
 			err = NewErr(ErrInvalidCover, "kind", kind, "reason", "use "+kindNames())
-			goto end
-		case kind == CommandContract:
-			err = NewErr(ErrInvalidCover, "kind", kind, "reason", "this version can't look for commands yet")
 			goto end
 		}
 	}

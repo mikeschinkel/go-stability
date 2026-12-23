@@ -58,6 +58,7 @@ func TestContractsFile(t *testing.T) {
 {"kind": "text", "name": "errors", ` + jsonLevel + `, "members": {"not found": "inherit"}},
 {"kind": "command", "name": "tool", "description": "tool.json", "stability": "deprecated", "since": "v1.0.0 (2023-01-10)",
  "deprecated": "v1.7.0 (2024-01-01)", "deprecated_from": "stable", "remove_after": "2025-07-01", "use_instead": "tool2"}`),
+		"tool.json": `{"spec_version": "v0.1", "command": {"name": "tool"}}`,
 	})
 	assertLines(t, lint(t, index), []string{})
 	got := map[string]stability.Level{}

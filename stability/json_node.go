@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
 )
 
 type jsonKind int
 
 const (
-	jsonOther jsonKind = iota // A number, true, false or null.
+	jsonNull jsonKind = iota
+	jsonBool
+	jsonNumber
 	jsonString
 	jsonArray
 	jsonObject
@@ -21,7 +24,7 @@ const (
 type jsonNode struct {
 	kind    jsonKind
 	line    int
-	text    string // A string's value.
+	text    string // A string's value, or a number, true or false as written.
 	items   []jsonNode
 	members []jsonMember
 }
@@ -44,6 +47,30 @@ func (n jsonNode) member(name string) (value jsonNode, found bool) {
 	}
 end:
 	return value, found
+}
+
+// textOf returns a string member's value, or "" when it is absent or is not a
+// string.
+func (n jsonNode) textOf(name string) (text string) {
+	value, _ := n.member(name)
+	if value.kind == jsonString {
+		text = value.text
+	}
+	return text
+}
+
+// itemsOf returns the items of an array member, or none when it is absent.
+func (n jsonNode) itemsOf(name string) []jsonNode {
+	value, _ := n.member(name)
+	return value.items
+}
+
+// textsOf returns the strings of an array member.
+func (n jsonNode) textsOf(name string) (texts []string) {
+	for _, item := range n.itemsOf(name) {
+		texts = append(texts, item.text)
+	}
+	return texts
 }
 
 type jsonParser struct {
@@ -92,6 +119,12 @@ func (p *jsonParser) value() (node jsonNode, err error) {
 	case string:
 		node.kind = jsonString
 		node.text = t
+	case json.Number:
+		node.kind = jsonNumber
+		node.text = t.String()
+	case bool:
+		node.kind = jsonBool
+		node.text = strconv.FormatBool(t)
 	case json.Delim:
 		if t == '[' {
 			node.kind = jsonArray

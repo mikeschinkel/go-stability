@@ -17,7 +17,7 @@ var (
 
 	// ErrInvalidJSON means a file is not one valid JSON value.
 	ErrInvalidJSON = errors.New("invalid JSON")
-	// ErrInvalidCover means Lint can't look for a kind of contract.
+	// ErrInvalidCover means a kind to cover is not in the spec.
 	ErrInvalidCover = errors.New("cannot cover this kind")
 	// ErrInvalidTextFunction means a text function is written wrongly.
 	ErrInvalidTextFunction = errors.New("invalid text function")

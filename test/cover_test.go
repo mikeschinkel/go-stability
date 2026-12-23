@@ -108,8 +108,10 @@ func c(name string) string { return os.Getenv(name) }
 "reworded": "inherit"}},
 {"kind": "env", "name": "KEPT", ` + jsonLevel + `}`),
 	})
-	all := []stability.ContractKind{stability.TextContract, stability.EnvContract, stability.FormatContract, stability.ProtocolContract}
-	assertLines(t, lintArgs(t, index, stability.LintArgs{Cover: all}), []string{
+	assertLines(t, lintArgs(t, index, stability.LintArgs{Cover: stability.ContractKinds()}), []string{
+		`.go-stability/contracts.json:1: the module covers format, but the file has no format contract (missing-contract)`,
+		`.go-stability/contracts.json:1: the module covers command, but the file has no command contract (missing-contract)`,
+		`.go-stability/contracts.json:1: the module covers protocol, but the file has no protocol contract (missing-contract)`,
 		`.go-stability/contracts.json:5: text errors reworded: no such text in the source (unknown-member)`,
 		noContract("m.go:11", `text "reworded now"`),
 		noContract("m.go:12", `env "NEW"`),
@@ -135,11 +137,9 @@ func TestImportNames(t *testing.T) {
 
 func TestCoverErrors(t *testing.T) {
 	index := load(t, map[string]string{"m.go": "package m\n"})
-	for _, kind := range []stability.ContractKind{"words", stability.CommandContract} {
-		_, err := index.Lint(stability.LintArgs{Cover: []stability.ContractKind{kind}})
-		if !errors.Is(err, stability.ErrInvalidCover) {
-			t.Errorf("%s: err = %v, want ErrInvalidCover", kind, err)
-		}
+	_, err := index.Lint(stability.LintArgs{Cover: []stability.ContractKind{"words"}})
+	if !errors.Is(err, stability.ErrInvalidCover) {
+		t.Errorf("err = %v, want ErrInvalidCover", err)
 	}
 	for _, function := range []string{"Printf", "example.com/term.", "example.com/.Say", ""} {
 		_, err := stability.Load(stability.LoadArgs{Dir: writeModule(t, nil), TextFunctions: []string{function}})
