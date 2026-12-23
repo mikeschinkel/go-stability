@@ -1,6 +1,7 @@
 package stability
 
 import (
+	"path"
 	"regexp"
 	"strings"
 )
@@ -51,18 +52,18 @@ func (s *symbolComparer) compare() (changes []Change) {
 		case old.Contract == nil:
 		case !kept:
 			if !s.parentGone(key, old) {
-				changes = append(changes, removedSymbol(old))
+				changes = append(changes, s.removed(key, old))
 			}
 		case old.Inherited && current.Inherited && s.hasParent(key, old):
 			// The parent's contract is compared.
 		default:
-			changes = append(changes, relabeled(symbolChange(old, current))...)
+			changes = append(changes, relabeled(s.change(key, old, current))...)
 		}
 	}
 	for key, sym := range s.new {
 		_, found := s.old[key]
 		if !found && sym.Contract != nil {
-			change := symbolChange(Symbol{}, sym)
+			change := s.change(key, Symbol{}, sym)
 			change.Kind = Added
 			change.Message = "added"
 			changes = append(changes, change)
@@ -84,12 +85,21 @@ func (s *symbolComparer) parentGone(key symbolKey, sym Symbol) bool {
 	return s.hasParent(key, sym) && !kept
 }
 
-func removedSymbol(old Symbol) Change {
-	return Change{Kind: Removed, File: old.File, Symbol: old.Name, Message: "removed", old: old.Contract}
+func (s *symbolComparer) removed(key symbolKey, old Symbol) (change Change) {
+	change = s.change(key, old, old)
+	change.Kind = Removed
+	change.Line = 0
+	change.Message = "removed"
+	change.new = nil
+	return change
 }
 
-func symbolChange(old, current Symbol) Change {
-	return Change{File: current.File, Line: current.Line, Symbol: current.Name, old: old.Contract, new: current.Contract}
+func (s *symbolComparer) change(key symbolKey, old, current Symbol) Change {
+	return Change{
+		File: current.File, Line: current.Line, Symbol: current.Name, Package: path.Join(s.after.Module, key.dir),
+		old: old.Contract, new: current.Contract,
+		name: current.Name, packageName: key.name, parent: current.Parent,
+	}
 }
 
 // typeChange returns the change that a message from apidiff describes, and
@@ -128,7 +138,7 @@ func (s *symbolComparer) typeChange(pkg packageKey, message string, compatible b
 		// Nothing was promised.
 		goto end
 	}
-	change = symbolChange(old, current)
+	change = s.change(symbolKey{pkg, name}, old, current)
 	change.Message = text
 	change.Kind = Broken
 	if compatible {
@@ -147,7 +157,7 @@ func (s *symbolComparer) platformGone(pkg packageKey, platform string) (changes 
 		if key.packageKey != pkg || !kept || old.Contract == nil || old.Parent != "" {
 			continue
 		}
-		change := symbolChange(old, current)
+		change := s.change(key, old, current)
 		change.Kind = Broken
 		change.Message = "removed for " + platform
 		changes = append(changes, change)

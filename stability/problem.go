@@ -98,6 +98,11 @@ const (
 	// ProtocolBroken is a breaking change to a format in a protocol that
 	// promises not to have one.
 	ProtocolBroken ProblemKind = "protocol-broken"
+
+	// MissingEntry is a change that the changelog doesn't name.
+	MissingEntry ProblemKind = "missing-entry"
+	// WrongHeading is a changelog heading that doesn't suit the release.
+	WrongHeading ProblemKind = "wrong-heading"
 )
 
 // ProblemKinds returns every kind of problem.
@@ -112,7 +117,7 @@ func ProblemKinds() []ProblemKind {
 		BadDescription,
 		UnknownMember, UnknownProtocol, UnreadValue, RemovalDue,
 		RemovedWithoutNotice, RemovedTooSoon, ReleaseTooSmall, PromiseLowered,
-		NoticeChanged, ProtocolBroken,
+		NoticeChanged, ProtocolBroken, MissingEntry, WrongHeading,
 	}
 }
 

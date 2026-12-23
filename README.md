@@ -225,6 +225,40 @@ It never uses the network, so both versions must build from the module cache or 
 | `notice-changed` | A deprecation names the wrong earlier level or release, or its notice became shorter |
 | `protocol-broken` | A format changed in a way that breaks a `stable` or `provisional` protocol |
 
+### `gostab changelog`
+
+`changelog` finds what `compare` finds, and fails if `CHANGELOG.md` in the module's root doesn't name each change:
+
+```text
+$ gostab changelog
+CHANGELOG.md:3: extension.Run: changed since v1.4.0 and has no entry: breaking: changed from func(string) to func(string, int) (missing-entry)
+Error: contract problems found; meta: count=1
+```
+
+An entry names what changed in backticks, anywhere in the section for the coming release:
+
+```markdown
+## Unreleased
+
+### Changed
+
+- `extension.Run` takes a limit. Pass 0 for no limit.
+```
+
+- The heading is `## Unreleased`, or the version you plan to release, such as `## v2.0.0 (2027-02-01)`. `[2.0.0] - 2027-02-01` works too. A planned version that is too small for the changes is reported.
+- With `--release v2.0.0`, the heading must name that version, so use it to check a release just before you tag it.
+- Write entries as you make the changes. The changelog is part of the release it describes, so an entry can't link to a commit that doesn't exist yet or rely on its message.
+- `Run`, `Run()` and `extension.Run` all name the symbol. If two packages changed the same name, include the package.
+- Changes at every level need an entry, `experimental` and `internal` included. Something new needs just one, whatever its members, and new text needs none.
+- `--write` adds a draft of each missing entry. Edit the drafts, because they say what changed and not why or what to do about it.
+
+In a repository with several modules, each module has its own changelog.
+
+| Problem | Meaning |
+|---|---|
+| `missing-entry` | A change isn't in the changelog |
+| `wrong-heading` | The heading's version is too small, or `## Unreleased` is left when a version is being released |
+
 ### `gostab draft`
 
 `draft` writes the first contracts for a module that has few or none. Everything `lint` would report as having no contract gets an `experimental` one, and members of types, groups and entries get `inherit`. An experimental contract promises nothing, so review the result and raise the level where you want to promise more.
@@ -270,10 +304,6 @@ if err != nil {
 }
 problems, err := index.Lint(stability.LintArgs{})
 ```
-
-### Planned
-
-- Check that changes to contracted symbols have a changelog entry, and draft the missing ones
 
 ## Best Practices
 

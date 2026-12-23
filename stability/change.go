@@ -30,6 +30,8 @@ type Change struct {
 	File   dt.RelFilepath `json:"file"`
 	Line   int            `json:"line,omitempty"` // Zero when it is no longer in the file.
 	Symbol string         `json:"symbol"`
+	// Package is the import path of a Go symbol's package.
+	Package string `json:"package,omitempty"`
 	// Level is the one in the earlier release, or for something added its
 	// first. It is empty when nothing was promised.
 	Level Level `json:"level,omitempty"`
@@ -38,6 +40,9 @@ type Change struct {
 	Message string `json:"message,omitempty"`
 
 	old, new *Contract
+	// What a changelog calls it, and the thing it is a member of.
+	name, packageName, parent string
+	isText                    bool
 	// protocol is the stable or provisional protocol that a broken format is
 	// part of.
 	protocol string

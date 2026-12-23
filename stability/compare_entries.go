@@ -65,7 +65,11 @@ func (c *entryComparer) compareEntry(old Entry) {
 		// It went with the thing it is part of.
 		goto end
 	}
-	change = Change{Kind: Removed, File: ContractsPath, Line: parent.Line, Symbol: old.String(), Message: "removed", old: old.Contract}
+	change = entryChange(old, old)
+	change.Kind = Removed
+	change.Line = parent.Line
+	change.Message = "removed"
+	change.new = nil
 	switch {
 	case c.after.stillThere(old):
 		c.changes = append(c.changes, relabeled(change)...)
@@ -124,7 +128,20 @@ func (x *Index) stillThere(entry Entry) (found bool) {
 }
 
 func entryChange(old, current Entry) Change {
-	return Change{File: ContractsPath, Line: current.Line, Symbol: current.String(), old: old.Contract, new: current.Contract}
+	change := Change{
+		File: ContractsPath, Line: current.Line, Symbol: current.String(), old: old.Contract, new: current.Contract,
+		name: current.Name, isText: current.Kind == TextContract,
+	}
+	if current.Member != "" {
+		change.name = current.Name + " " + current.Member
+		change.parent = current.Name
+	}
+	if change.isText {
+		// The group's name means nothing to a reader.
+		change.name = current.Member
+		change.parent = ""
+	}
+	return change
 }
 
 func (c *entryComparer) findAdded(current Entry) {

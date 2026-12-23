@@ -22,24 +22,9 @@ type CompareArgs struct {
 // Compare prints every change since an earlier release that breaks one of its
 // contracts, and returns ErrProblemsFound if there are any.
 func Compare(args CompareArgs) (err error) {
-	var from, to dt.Version
 	var result stability.Comparison
 
-	from, err = parseVersionFlag("from", args.From)
-	if err != nil {
-		goto end
-	}
-	to, err = parseVersionFlag("release", args.Release)
-	if err != nil {
-		goto end
-	}
-	result, err = stability.Compare(stability.CompareArgs{
-		Dir:           args.Dir,
-		From:          from,
-		To:            to,
-		Today:         today(),
-		TextFunctions: args.Config.TextFunctions,
-	})
+	result, err = compareReleases(args.Dir, args.Config, args.From, args.Release)
 	if err != nil {
 		goto end
 	}
@@ -65,6 +50,30 @@ func Compare(args CompareArgs) (err error) {
 	}
 end:
 	return err
+}
+
+// compareReleases compares the module with an earlier release. The versions
+// are as the command line gives them.
+func compareReleases(dir dt.DirPath, config *Config, from, release string) (result stability.Comparison, err error) {
+	var earlier, to dt.Version
+
+	earlier, err = parseVersionFlag("from", from)
+	if err != nil {
+		goto end
+	}
+	to, err = parseVersionFlag("release", release)
+	if err != nil {
+		goto end
+	}
+	result, err = stability.Compare(stability.CompareArgs{
+		Dir:           dir,
+		From:          earlier,
+		To:            to,
+		Today:         today(),
+		TextFunctions: config.TextFunctions,
+	})
+end:
+	return result, err
 }
 
 func parseVersionFlag(name, value string) (version dt.Version, err error) {

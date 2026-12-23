@@ -14,6 +14,8 @@ var warningKinds = []stability.ProblemKind{
 	// These are in compare_test.go.
 	stability.RemovedWithoutNotice, stability.RemovedTooSoon, stability.ReleaseTooSmall,
 	stability.PromiseLowered, stability.NoticeChanged, stability.ProtocolBroken,
+	// These are in changelog_test.go.
+	stability.MissingEntry, stability.WrongHeading,
 }
 
 func lintArgs(t *testing.T, index *stability.Index, args stability.LintArgs) []string {

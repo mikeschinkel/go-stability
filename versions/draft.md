@@ -554,7 +554,21 @@ Examples:
 - Useful for understanding API development
 - Some "experimental" users do exist (early adopters, testers)
 
-TBD: We plan to provide examples and guidance on changelog entries, but want to publish this spec first.
+### Changelog Format
+
+A module's changelog is `CHANGELOG.md` in its root. A repository with several modules has one for each.
+
+```markdown
+## v1.7.0 (2024-01-01)
+
+### Deprecated
+
+- `store.Process` - Use `store.ProcessData` instead. It stays until at least 2025-07-01.
+```
+
+- Each release has a heading with its version. Changes that aren't released yet go under `## Unreleased`, or under the version you plan to release.
+- Each thing with a contract that changed is named in backticks in the section for its release. A new type, format or command needs one entry, whatever its members. New text needs none.
+- The entries are written before the release is tagged, because the changelog is part of the release. They can't depend on a commit's link or message.
 
 ## Examples
 
