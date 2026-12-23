@@ -892,3 +892,5 @@ Where _"Stability-by-location"_ returns to segmenting types into the [Go standar
 ## License
 
 Licensed under the Apache License, Version 2.0. See `LICENSE`.
+
+**Why Apache 2.0?** Go Stability is a specification meant for others to adopt and build on, so we use a license with an express patent grant. It is also the license used by OpenTelemetry, whose stability terminology we borrow.
