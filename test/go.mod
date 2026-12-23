@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/mikeschinkel/go-cliutil v0.7.0
 	github.com/mikeschinkel/go-dt v0.8.0
-	github.com/mikeschinkel/go-stability/cmd/go-stability v0.0.0
+	github.com/mikeschinkel/go-stability/cmd/gostab v0.0.0
 	github.com/mikeschinkel/go-stability/stability v0.0.0
 )
 
@@ -20,6 +20,6 @@ require (
 )
 
 replace (
-	github.com/mikeschinkel/go-stability/cmd/go-stability => ../cmd/go-stability
+	github.com/mikeschinkel/go-stability/cmd/gostab => ../cmd/gostab
 	github.com/mikeschinkel/go-stability/stability => ../stability
 )

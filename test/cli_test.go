@@ -9,7 +9,7 @@ import (
 	"github.com/mikeschinkel/go-cliutil"
 	"github.com/mikeschinkel/go-cliutil/cliutiltest"
 	"github.com/mikeschinkel/go-dt"
-	"github.com/mikeschinkel/go-stability/cmd/go-stability/gostability"
+	"github.com/mikeschinkel/go-stability/cmd/gostab/stabcmds"
 	"github.com/mikeschinkel/go-stability/stability"
 )
 
@@ -25,9 +25,9 @@ func run(t *testing.T, dir dt.DirPath, words ...string) cliutiltest.Result {
 	t.Helper()
 	return cliutiltest.Run(t, cliutiltest.Args{
 		CommandLine: append(words, "--dir", string(dir)),
-		Config:      gostability.LoadConfig,
-		Options:     gostability.NewOptions,
-		AppInfo:     gostability.AppInfo(),
+		Config:      stabcmds.LoadConfig,
+		Options:     stabcmds.NewOptions,
+		AppInfo:     stabcmds.AppInfo(),
 	})
 }
 

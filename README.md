@@ -70,13 +70,13 @@ There are six levels: `stable`, `provisional`, `experimental`, `obsolete`, `depr
 
 ## Tooling
 
-This repository also holds the tooling: a command, `go-stability`, and the Go package it is built on. Each is its own Go module with its own versions, so a release of a tool never changes the version of the spec.
+This repository also holds the tooling: a command, `gostab`, and the Go package it is built on. Each is its own Go module with its own versions, so a release of a tool never changes the version of the spec.
 
 | Directory | What it is | Version tags |
 |---|---|---|
 | `/` | The spec, in `versions/` | `v0.1.0` |
 | `stability/` | The Go package, `github.com/mikeschinkel/go-stability/stability` | `stability/v0.1.0` |
-| `cmd/go-stability/` | The `go-stability` command | `cmd/go-stability/v0.1.0` |
+| `cmd/gostab/` | The `gostab` command | `cmd/gostab/v0.1.0` |
 | `test/` | Tests for both | None |
 
 Run the tests with `go test -count=1 ./...` in `test/`. They read this file, the spec and the git tags, which Go's test cache doesn't watch.
@@ -84,17 +84,17 @@ Run the tests with `go test -count=1 ./...` in `test/`. They read this file, the
 **Status:** nothing is tagged yet, so build the command from a clone:
 
 ```sh
-cd cmd/go-stability && go build -o ~/bin/go-stability .
+cd cmd/gostab && go build -o ~/bin/gostab .
 ```
 
 Run it in the root of the module to read, or name that directory with `--dir`. It parses source without building it, and reads files for every operating system. It leaves out test files, files marked `//go:build ignore`, nested modules, and the directories Go ignores (`vendor`, `testdata`, and names that start with `.` or `_`).
 
-### `go-stability lint`
+### `gostab lint`
 
 `lint` prints one line for each problem and exits with a non-zero status if there are any:
 
 ```text
-$ go-stability lint
+$ gostab lint
 extension/hook.go:9: file exports 4 symbols and has no contracts; add them, or put //stability:none above its package line (uncontracted-file)
 extension/request.go:14: Request: Since is required (missing-field)
 Error: contract problems found; meta: count=2
@@ -152,12 +152,12 @@ A contract that breaks the spec is reported in every package, whatever the patte
 | `unknown-member` | A member isn't a field in the format's schema |
 | `unknown-protocol` | A format names a protocol that has no contract |
 
-### `go-stability status`
+### `gostab status`
 
 `status` shows how far a module has got, and never fails because of a contract. It counts the files on each version of the spec and the symbols at each level, in the same packages as `lint`:
 
 ```text
-$ go-stability status
+$ gostab status
 Files that export symbols: 12
   spec v0.1          7
   //stability:none   1
@@ -175,7 +175,7 @@ Exported symbols: 88
 
 If the module has a contracts file, `status` counts its contracts at each level too. `--json` writes the counts as JSON.
 
-### `go-stability index`
+### `gostab index`
 
 `index` writes every exported symbol to standard output as JSON, with its file, line and contract. It also lists each file with the spec version it names. A symbol without a contract has `"contract": null`, and one that inherits has `"inherited": true` and a copy of the contract it takes.
 

@@ -1,4 +1,4 @@
-package gostability
+package stabcmds
 
 import (
 	"github.com/mikeschinkel/go-cliutil"
@@ -28,7 +28,7 @@ func WriteIndex(args WriteIndexArgs) (err error) {
 		goto end
 	}
 	if len(problems) > 0 {
-		args.Writer.Errorf("warning: %d contract problems; run go-stability lint\n", len(problems))
+		args.Writer.Errorf("warning: %d contract problems; run gostab lint\n", len(problems))
 	}
 	err = writeJSON(args.Writer.Writer(), index)
 end:

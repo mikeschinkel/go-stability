@@ -1,6 +1,6 @@
-// Package gostability is the go-stability command line: its commands, global
+// Package stabcmds is the gostab command line: its commands, global
 // options and config. The work itself is done by package stability.
-package gostability
+package stabcmds
 
 import (
 	"errors"
@@ -13,13 +13,13 @@ import (
 )
 
 const (
-	appName    = "go-stability"
+	appName    = "gostab"
 	appDescr   = "Read and lint the stability contracts in a Go module"
 	configSlug = dt.PathSegment("go-stability")
 	configFile = dt.RelFilepath("config.json")
 )
 
-// Version is set at build time with -ldflags "-X ...gostability.Version=v1.2.3".
+// Version is set at build time with -ldflags "-X ...stabcmds.Version=v1.2.3".
 var Version = "v0.0.0-dev"
 
 // AppInfo describes the app for help output.

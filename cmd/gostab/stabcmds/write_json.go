@@ -1,4 +1,4 @@
-package gostability
+package stabcmds
 
 import (
 	"encoding/json"

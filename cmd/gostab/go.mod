@@ -1,4 +1,4 @@
-module github.com/mikeschinkel/go-stability/cmd/go-stability
+module github.com/mikeschinkel/go-stability/cmd/gostab
 
 go 1.27.0
 
