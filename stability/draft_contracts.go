@@ -92,9 +92,6 @@ func (d *contractsDrafter) entry(entry Entry) (i int) {
 	}
 	node.kind = jsonObject
 	node.members = []jsonMember{{name: "kind", value: textNode(string(entry.Kind))}, {name: "name", value: textNode(entry.Name)}}
-	if entry.Description != "" {
-		node.members = append(node.members, jsonMember{name: "description", value: textNode(string(entry.Description))})
-	}
 	node.members = append(node.members,
 		jsonMember{name: snakeCase(StabilityField), value: textNode(string(d.level(entry)))},
 		jsonMember{name: snakeCase(SinceField), value: textNode(d.since.String())})

@@ -1,8 +1,10 @@
 package stability
 
 import (
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/mikeschinkel/go-dt"
 )
@@ -14,47 +16,40 @@ type describedCommand struct {
 	members []string
 }
 
-// commandShape is the description of a command. It uses OpenCLI's names, and
-// takes the fields OpenCLI has that say nothing about which command lines are
-// valid, so that an OpenCLI file needs only a spec_version to be used here.
+// commandShape is the description of a command.
 func commandShape() *jsonShape {
-	arity := &jsonShape{kind: jsonObject, fields: map[string]*jsonShape{"minimum": numberShape, "maximum": numberShape}}
-	argument := &jsonShape{kind: jsonObject, required: []string{"name"}, fields: map[string]*jsonShape{
-		"name": stringShape, "required": boolShape, "arity": arity, "acceptedValues": listOf(stringShape),
-		"type": stringShape, "default": anyShape,
-		"group": stringShape, "description": stringShape, "hidden": boolShape, "metadata": anyShape,
+	value := &jsonShape{kind: jsonObject, fields: map[string]*jsonShape{
+		"name": stringShape, "type": stringShape, "default": anyShape, "accepted_values": listOf(stringShape),
+		"min": numberShape, "max": numberShape, "description": stringShape,
 	}}
-	option := &jsonShape{kind: jsonObject, required: []string{"name"}, fields: map[string]*jsonShape{
-		"name": stringShape, "aliases": listOf(stringShape), "required": boolShape, "arguments": listOf(argument),
-		"recursive": boolShape, "repeatable": boolShape,
-		"group": stringShape, "description": stringShape, "hidden": boolShape, "metadata": anyShape,
+	argument := &jsonShape{kind: jsonObject, required: []string{"name"}, fields: maps.Clone(value.fields)}
+	argument.fields["required"] = boolShape
+	flag := &jsonShape{kind: jsonObject, required: []string{"name"}, fields: map[string]*jsonShape{
+		"name": stringShape, "aliases": listOf(stringShape), "value": value, "required": boolShape,
+		"repeatable": boolShape, "cascades": boolShape, "description": stringShape, "hidden": boolShape,
 	}}
 	exitCode := &jsonShape{kind: jsonObject, required: []string{"code"}, fields: map[string]*jsonShape{
 		"code": numberShape, "description": stringShape,
 	}}
 	rule := &jsonShape{kind: jsonObject, fields: map[string]*jsonShape{
-		"conflicts": listOf(stringShape), "option": stringShape, "requires": listOf(stringShape),
+		"conflicts": listOf(stringShape), "flag": stringShape, "requires": listOf(stringShape),
 	}}
 	command := &jsonShape{kind: jsonObject, required: []string{"name"}}
 	command.fields = map[string]*jsonShape{
-		"name": stringShape, "aliases": listOf(stringShape), "options": listOf(option), "arguments": listOf(argument),
-		"commands": listOf(command), "exitCodes": listOf(exitCode), "rules": listOf(rule), "syntax": stringShape,
-		"description": stringShape, "hidden": boolShape, "examples": listOf(stringShape), "interactive": boolShape,
-		"metadata": anyShape,
+		"name": stringShape, "aliases": listOf(stringShape), "flags": listOf(flag), "arguments": listOf(argument),
+		"commands": listOf(command), "exit_codes": listOf(exitCode), "rules": listOf(rule), "syntax": stringShape,
+		"description": stringShape, "hidden": boolShape,
 	}
 	return command
 }
 
 func descriptionShape() *jsonShape {
-	// OpenCLI's draft says optionArgumentSeparator where its schema and
-	// examples say optionSeparator.
 	conventions := &jsonShape{kind: jsonObject, fields: map[string]*jsonShape{
-		"groupOptions": boolShape, "optionArgumentSeparator": stringShape, "optionSeparator": stringShape,
-		"optionArgumentSeparators": listOf(stringShape), "endOfOptions": stringShape, "optionsFirst": boolShape,
+		"value_separators": listOf(stringShape), "group_flags": boolShape, "flags_first": boolShape,
+		"flag_terminator": stringShape,
 	}}
 	return &jsonShape{kind: jsonObject, required: []string{"command"}, fields: map[string]*jsonShape{
 		"spec_version": anyShape, "command": commandShape(), "conventions": conventions,
-		"$schema": anyShape, "opencli": anyShape, "info": anyShape,
 	}}
 }
 
@@ -101,70 +96,74 @@ end:
 }
 
 // readCommand reads a command and those under it. The inherited names are the
-// recursive options of the commands above it.
+// cascading flags of the commands above it.
 func (r *descriptionReader) readCommand(node jsonNode, parent string, inherited []string) {
 	command := describedCommand{name: node.textOf("name"), parent: parent}
+	if strings.ContainsRune(command.name, ' ') {
+		// Contracts name a command with those above it, separated by spaces.
+		r.add(BadValue, node.line, "", "the command name "+quote(command.name)+" has a space in it")
+	}
 	if parent != "" {
 		command.name = parent + " " + command.name
 	}
-	options, recursive := r.readOptions(node, command.name)
-	command.members = append(command.members, optionNames(node)...)
+	flags, cascading := r.readFlags(node, command.name)
+	command.members = append(command.members, flagNames(node)...)
 	command.members = append(command.members, r.readArguments(node, command.name)...)
 	command.members = append(command.members, r.readExitCodes(node, command.name)...)
 	r.checkSyntax(node, command.name)
-	r.checkRules(node, command.name, slices.Concat(options, inherited))
+	r.checkRules(node, command.name, slices.Concat(flags, inherited))
 	r.commands = append(r.commands, command)
 	r.checkCommandNames(node, command.name)
 	for _, child := range node.itemsOf("commands") {
-		r.readCommand(child, command.name, slices.Concat(recursive, inherited))
+		r.readCommand(child, command.name, slices.Concat(cascading, inherited))
 	}
 }
 
-func optionNames(command jsonNode) (names []string) {
-	for _, option := range command.itemsOf("options") {
-		names = append(names, option.textOf("name"))
+func flagNames(command jsonNode) (names []string) {
+	for _, flag := range command.itemsOf("flags") {
+		names = append(names, flag.textOf("name"))
 	}
 	return names
 }
 
-// readOptions returns every name of the command's options, and those that the
+// readFlags returns every name of the command's flags, and those that the
 // commands under it accept too.
-func (r *descriptionReader) readOptions(command jsonNode, owner string) (names, recursive []string) {
-	var recursiveValue jsonNode
+func (r *descriptionReader) readFlags(command jsonNode, owner string) (names, cascading []string) {
+	var cascades, value jsonNode
 
-	for _, option := range command.itemsOf("options") {
-		own := allNames(option)
-		names = r.addNames(names, own, option.line, owner)
-		recursiveValue, _ = option.member("recursive")
-		if recursiveValue.text == "true" {
-			recursive = append(recursive, own...)
+	for _, flag := range command.itemsOf("flags") {
+		own := allNames(flag)
+		names = r.addNames(names, own, flag.line, owner)
+		cascades, _ = flag.member("cascades")
+		if cascades.text == "true" {
+			cascading = append(cascading, own...)
 		}
-		r.readArguments(option, owner+" "+option.textOf("name"))
+		value, _ = flag.member("value")
+		r.checkCount(value, owner+" "+flag.textOf("name"))
 	}
-	return names, recursive
+	return names, cascading
 }
 
-// readArguments checks the arguments of a command or an option.
-func (r *descriptionReader) readArguments(node jsonNode, owner string) (names []string) {
-	for _, argument := range node.itemsOf("arguments") {
+func (r *descriptionReader) readArguments(command jsonNode, owner string) (names []string) {
+	for _, argument := range command.itemsOf("arguments") {
 		names = r.addNames(names, []string{argument.textOf("name")}, argument.line, owner)
-		r.checkArity(argument, owner)
+		r.checkCount(argument, owner)
 	}
 	return names
 }
 
-func (r *descriptionReader) checkArity(argument jsonNode, owner string) {
-	var limits [2]int
+// checkCount checks how many values an argument or a flag takes.
+func (r *descriptionReader) checkCount(node jsonNode, owner string) {
 	var value jsonNode
 	var found bool
 	var err error
 
-	arity, _ := argument.member("arity")
-	for i, name := range []string{"minimum", "maximum"} {
-		value, found = arity.member(name)
+	limits := [2]int{1, 1}
+	for i, name := range []string{"min", "max"} {
+		value, found = node.member(name)
 		if !found {
-			// Without a maximum there is no limit.
-			limits[i] = limits[0]
+			// Without max there is no limit to exceed.
+			limits[1] = limits[0]
 			continue
 		}
 		limits[i], err = strconv.Atoi(value.text)
@@ -174,14 +173,14 @@ func (r *descriptionReader) checkArity(argument jsonNode, owner string) {
 		}
 	}
 	if limits[1] < limits[0] {
-		r.add(BadValue, arity.line, owner, "maximum is less than minimum")
+		r.add(BadValue, value.line, owner, "max is less than min, which is "+strconv.Itoa(limits[0]))
 	}
 end:
 	return
 }
 
 func (r *descriptionReader) readExitCodes(command jsonNode, owner string) (names []string) {
-	for _, exit := range command.itemsOf("exitCodes") {
+	for _, exit := range command.itemsOf("exit_codes") {
 		code, _ := exit.member("code")
 		_, err := strconv.Atoi(code.text)
 		if err != nil {
@@ -198,7 +197,7 @@ func (r *descriptionReader) checkSyntax(command jsonNode, owner string) {
 	if !found {
 		goto end
 	}
-	for _, name := range []string{"options", "arguments", "rules"} {
+	for _, name := range []string{"flags", "arguments", "rules"} {
 		if len(command.itemsOf(name)) > 0 {
 			r.add(FieldNotAllowed, syntax.line, owner, "a command has either syntax or "+name+", not both")
 		}
@@ -207,23 +206,23 @@ end:
 	return
 }
 
-// checkRules reports a rule about an option that the command doesn't accept.
-func (r *descriptionReader) checkRules(command jsonNode, owner string, options []string) {
+// checkRules reports a rule about a flag that the command doesn't accept.
+func (r *descriptionReader) checkRules(command jsonNode, owner string, flags []string) {
 	for _, rule := range command.itemsOf("rules") {
 		_, conflicts := rule.member("conflicts")
 		_, requires := rule.member("requires")
-		option := rule.textOf("option")
-		if conflicts == requires || requires != (option != "") {
-			r.add(BadValue, rule.line, owner, "a rule has either conflicts, or option and requires")
+		flag := rule.textOf("flag")
+		if conflicts == requires || requires != (flag != "") {
+			r.add(BadValue, rule.line, owner, "a rule has either conflicts, or flag and requires")
 			continue
 		}
 		named := slices.Concat(rule.textsOf("conflicts"), rule.textsOf("requires"))
 		if requires {
-			named = append(named, option)
+			named = append(named, flag)
 		}
 		for _, name := range named {
-			if !slices.Contains(options, name) {
-				r.add(BadValue, rule.line, owner, "a rule names "+name+", which is not an option of this command")
+			if !slices.Contains(flags, name) {
+				r.add(BadValue, rule.line, owner, "a rule names "+name+", which is not a flag of this command")
 			}
 		}
 	}
@@ -249,7 +248,7 @@ func (r *descriptionReader) addNames(names, more []string, line int, owner strin
 	return names
 }
 
-// allNames returns the name and aliases of an option or command.
+// allNames returns the name and aliases of a flag or command.
 func allNames(node jsonNode) []string {
 	return append([]string{node.textOf("name")}, node.textsOf("aliases")...)
 }

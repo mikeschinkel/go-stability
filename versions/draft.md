@@ -432,23 +432,25 @@ A list of allowed values written as `enum` is closed. To leave it open, so that 
 
 ### Commands
 
-A `command` contract covers one command. Its `name` includes the commands above it, such as `example plugin add`, and its `description` (required) names a JSON file in the module that says which command lines are valid:
+A `command` contract covers one command. Its `name` includes the commands above it, such as `example plugin add`.
+
+Each program has one description file, in JSON, that says which command lines are valid for all its commands. Only the contract for the program's top command names it, in `description`, which is required there:
 
 ```json
 {
   "spec_version": "v0.1",
-  "conventions": {"optionArgumentSeparators": [" ", "="]},
+  "conventions": {"value_separators": [" ", "="]},
   "command": {
     "name": "example",
-    "options": [
-      {"name": "--dir", "aliases": ["-d"], "recursive": true, "arguments": [{"name": "path", "type": "path", "default": "."}]}
+    "flags": [
+      {"name": "--dir", "aliases": ["-d"], "cascades": true, "value": {"type": "path", "default": "."}}
     ],
-    "exitCodes": [{"code": 0}, {"code": 1, "description": "The command failed"}],
+    "exit_codes": [{"code": 0}, {"code": 1, "description": "The command failed"}],
     "commands": [
       {
         "name": "convert",
-        "arguments": [{"name": "files", "required": true, "arity": {"minimum": 1}}],
-        "options": [{"name": "--dry-run"}, {"name": "--force", "aliases": ["-f"]}],
+        "arguments": [{"name": "files", "required": true, "min": 1}],
+        "flags": [{"name": "--dry-run"}, {"name": "--force", "aliases": ["-f"]}],
         "rules": [{"conflicts": ["--dry-run", "--force"]}]
       },
       {"name": "find", "syntax": "find [path...] [expression]"}
@@ -457,32 +459,32 @@ A `command` contract covers one command. Its `name` includes the commands above 
 }
 ```
 
-- **Every command in the file needs a contract.** Every option, argument and exit code of a command must be a member of its contract, and every member must be one of them. Members are named as the file names them, and an exit code is `exit 1`: `"--dry-run"`, `"files"`, `"exit 1"`. An alias is part of its option.
+- **Every command in the file needs a contract.** Every flag, argument and exit code of a command must be a member of its contract, and every member must be one of them. Members are named as the file names them, and an exit code is `exit 1`: `"--dry-run"`, `"files"`, `"exit 1"`. An alias is part of its flag.
 - **A command can't promise more** than the command it is under.
 - **It works with any CLI library, or none.** The program, or a test, can write the file. A project should have a test that fails when the file and the program differ, because a tool that reads only the file can't tell.
 
-The file uses the names of the [OpenCLI](https://github.com/spectreconsole/open-cli) draft, version 0.1. An OpenCLI file in JSON can be used as it is once `spec_version` is added; fields that only describe, such as `info` and `examples`, are allowed and mean nothing here.
-
-| Object | Fields that matter here |
+| Object | Fields |
 |---|---|
-| The file | `command`, `conventions` |
-| Command | `name`, `aliases`, `options`, `arguments`, `commands`, `exitCodes`, `rules`\*, `syntax`\* |
-| Option | `name`, `aliases`, `required`, `arguments`, `recursive`, `repeatable`\* |
-| Argument | `name`, `required`, `arity`, `acceptedValues`, `type`\*, `default`\* |
+| The file | `spec_version`, `command`, `conventions` |
+| Command | `name`, `aliases`, `flags`, `arguments`, `commands`, `exit_codes`, `rules`, `syntax`, `hidden` |
+| Flag | `name`, `aliases`, `value`, `required`, `repeatable`, `cascades`, `hidden` |
+| Argument | `name`, `required`, `type`, `default`, `accepted_values`, `min`, `max` |
+| A flag's `value` | `name`, `type`, `default`, `accepted_values`, `min`, `max` |
 | Exit code | `code` |
-| Conventions | `groupOptions`, `optionArgumentSeparator`, `optionArgumentSeparators`\*, `endOfOptions`\*, `optionsFirst`\* |
+| Rule | `conflicts`, or `flag` and `requires` |
+| Conventions | `value_separators`, `group_flags`, `flags_first`, `flag_terminator` |
 
-Fields marked \* are additions to OpenCLI.
+Everything but the file, a rule and the conventions can also have a `description`, which is for people and isn't part of the contract. Neither is `hidden`.
 
-- `recursive` means the commands under this one accept the option too.
-- `repeatable` means the option can be given more than once.
-- `arity` is how many values an argument takes: exactly one without `arity`, and no limit when `arity` has no `maximum`.
-- `acceptedValues` is a closed list. Leave it out if new values may be added, and say so in the contract's `note`.
+- Flag names are plain text, so `-name`, `--name` and `/name` all work. A flag without a `value` is a switch.
+- `cascades` means the commands under this one accept the flag too.
+- `repeatable` means the flag can be given more than once.
+- `min` and `max` are how many values an argument or a flag takes. Without either it takes one, with only `min` there is no limit, and with only `max` it takes at least one.
+- `accepted_values` is a closed list. Leave it out if new values may be added, and say so in the contract's `note`.
 - `type` is a name the project chooses, such as `path` or `duration`.
-- A rule is either `{"conflicts": [...]}`, for options that can't be used together, or `{"option": "--a", "requires": ["--b"]}`.
-- `optionArgumentSeparators` lists every separator that works, where OpenCLI allows one, which its draft calls `optionArgumentSeparator` and its schema `optionSeparator`. Both are accepted. `endOfOptions` is the word that ends the options, such as `--`. `optionsFirst` means options must come before arguments.
-- Option names are plain text, so `-name`, `--name` and `/name` all work.
-- `syntax` is for a command whose arguments are a small language, which options and arguments can't describe. It replaces `options`, `arguments` and `rules`, and any change to it is a change to the contract.
+- A rule is either `{"conflicts": [...]}`, for flags that can't be used together, or `{"flag": "--a", "requires": ["--b"]}`.
+- `value_separators` lists what can stand between a flag and its value. `group_flags` means `-a -b` can be written `-ab`. `flags_first` means flags must come before arguments. `flag_terminator` is the word that ends the flags, such as `--`.
+- `syntax` is for a command whose arguments are a small language, which flags and arguments can't describe. It replaces `flags`, `arguments` and `rules`, and any change to it is a change to the contract.
 
 ## Semver Boundaries
 
