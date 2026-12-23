@@ -44,6 +44,11 @@ const (
 	WrongOrder ProblemKind = "wrong-order"
 	// NoticeTooShort is a RemoveAfter date inside the notice period.
 	NoticeTooShort ProblemKind = "notice-too-short"
+	// MissingSpecVersion is a file with a contract and no //stability:spec line.
+	MissingSpecVersion ProblemKind = "missing-spec-version"
+	// BadSpecVersion is a //stability:spec line that is written wrongly, is
+	// in the wrong place, or names a version this package can't read.
+	BadSpecVersion ProblemKind = "bad-spec-version"
 )
 
 // ProblemKinds returns every kind of problem.
@@ -52,7 +57,7 @@ func ProblemKinds() []ProblemKind {
 		MalformedContract, DuplicateContract, UnattachedContract, MissingContract,
 		NothingToInherit, UnknownField, DuplicateField, MissingField,
 		FieldNotAllowed, TrailingComment, UnknownLevel, BadVersion, BadDate,
-		WrongOrder, NoticeTooShort,
+		WrongOrder, NoticeTooShort, MissingSpecVersion, BadSpecVersion,
 	}
 }
 

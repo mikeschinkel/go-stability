@@ -2,7 +2,7 @@
 
 Stability Contracts and Level Guarantees for Go projects.
 
-**Spec version:** 0.1
+**Spec version:** v0.1
 
 
 Provide **explicit, tool-enforceable stability and error contracts** so Go teams working on packages they distribute to other Go developers can evolve APIs without surprising their downstream users.
@@ -221,6 +221,30 @@ Contracts are declared in doc comments using a rigid, machine-readable block:
 
 Each line holds one field and its value. A `//` comment can't follow a value; put explanations in `Note`.
 
+### Spec Version
+
+A file that has a contract says which version of this spec its contracts follow, on a line of its own above the `package` line:
+
+```go
+//stability:spec v0.1
+
+package example
+
+// Open opens the store.
+//
+// Contract:
+// - Stability: stable
+// - Since: v1.0.0 (2023-01-10)
+func Open() error { return nil }
+```
+
+- The version covers every contract in the file. A file with no contracts doesn't need the line.
+- There is no default for a module, so a large module can move to a new version of the spec a few files at a time.
+- Like `//go:build`, the line is a directive: there is no space after `//`, and Go leaves it out of generated documentation.
+- The version has no patch number, because a patch changes only the spec's wording.
+
+The other examples in this document leave the line out to stay short.
+
 ### Required Fields
 
 - **`Stability`** - Required for all stability annotations
@@ -293,6 +317,11 @@ type Config struct {
 ### Parsing Specification
 
 For tooling to parse Contract: blocks:
+
+**Spec version**, above the `package` line:
+```regex
+^//stability:spec\s+(v\d+\.\d+)\s*$
+```
 
 **Block start:**
 ```regex
@@ -446,6 +475,8 @@ To require contracts on every run, put the patterns in `.go-stability/config.jso
 
 | Problem | Meaning |
 |---|---|
+| `missing-spec-version` | A file has a contract and no `//stability:spec` line |
+| `bad-spec-version` | A `//stability:spec` line is misspelled, repeated, below the `package` line, or names a version the tool can't read |
 | `malformed-contract` | A line doesn't follow the block format |
 | `duplicate-contract` | A doc comment has two contracts |
 | `unattached-contract` | A contract isn't directly above an exported symbol |
@@ -462,11 +493,13 @@ To require contracts on every run, put the patterns in `.go-stability/config.jso
 | `wrong-order` | A symbol is deprecated before it was added, or removed before it was deprecated |
 | `notice-too-short` | `RemoveAfter` is inside the notice period |
 
+When there are no problems, `check` prints how many files follow each version of the spec, so you can see how far an upgrade has got.
+
 `check` can't see releases, so it doesn't check the 2 minor releases part of a notice period.
 
 ### `go-stability index`
 
-`index` writes every exported symbol to standard output as JSON, with its file, line and contract. A symbol without a contract has `"contract": null`, and one that inherits has `"inherited": true` and a copy of the contract it takes.
+`index` writes every exported symbol to standard output as JSON, with its file, line, spec version and contract. A symbol without a contract has `"contract": null`, and one that inherits has `"inherited": true` and a copy of the contract it takes.
 
 ```json
 {
@@ -474,6 +507,7 @@ To require contracts on every run, put the patterns in `.go-stability/config.jso
   "kind": "func",
   "file": "config.go",
   "line": 12,
+  "spec": "v0.1",
   "contract": {
     "stability": "stable",
     "since": { "version": "v1.2.0", "date": "2023-06-15" }

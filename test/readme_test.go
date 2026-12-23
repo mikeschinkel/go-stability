@@ -27,6 +27,10 @@ func TestReadmeExamples(t *testing.T) {
 		if !strings.Contains(src, "\npackage ") && !strings.HasPrefix(src, "package ") {
 			src = "package example\n\n" + src
 		}
+		// The examples leave out the file's spec version, which the spec says.
+		if !strings.Contains(src, "//stability:spec") {
+			src = "//stability:spec v0.1\n\n" + src
+		}
 		checked++
 		got := check(t, load(t, map[string]string{"example.go": src}))
 		if len(got) > 0 {

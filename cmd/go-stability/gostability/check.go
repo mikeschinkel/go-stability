@@ -42,8 +42,17 @@ func Check(args CheckArgs) (err error) {
 	}
 	total, contracted = index.SymbolCount()
 	args.Writer.Printf("ok: %d of %d exported symbols have a contract\n", contracted, total)
+	printSpecCounts(args.Writer, index.SpecFileCounts())
 end:
 	return err
+}
+
+func printSpecCounts(w cliutil.Writer, counts map[stability.SpecVersion]int) {
+	for _, version := range stability.SpecVersions() {
+		if counts[version] > 0 {
+			w.Printf("files on spec %s: %d\n", version, counts[version])
+		}
+	}
 }
 
 func printProblems(w io.Writer, dir dt.DirPath, problems []stability.Problem) (err error) {

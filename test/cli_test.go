@@ -10,7 +10,6 @@ import (
 	"github.com/mikeschinkel/go-cliutil/cliutiltest"
 	"github.com/mikeschinkel/go-dt"
 	"github.com/mikeschinkel/go-stability/cmd/go-stability/gostability"
-	"github.com/mikeschinkel/go-stability/stability"
 )
 
 func TestMain(m *testing.M) {
@@ -33,7 +32,7 @@ func run(t *testing.T, dir dt.DirPath, words ...string) cliutiltest.Result {
 
 func TestCheckCommand(t *testing.T) {
 	const plain = "package m\n\nfunc F() {}\n"
-	good := writeModule(t, map[string]string{"m.go": "package m\n\n" + block + "func F() {}\n"})
+	good := writeModule(t, map[string]string{"m.go": "//stability:spec v0.1\n\npackage m\n\n" + block + "func F() {}\n"})
 	bad := writeModule(t, map[string]string{"m.go": contract("Stability: solid")})
 	bare := writeModule(t, map[string]string{"m.go": plain})
 	configured := writeModule(t, map[string]string{"m.go": plain, ".go-stability/config.json": `{"require": ["./..."]}`})
@@ -45,9 +44,9 @@ func TestCheckCommand(t *testing.T) {
 		exit   int
 		stdout string
 	}{
-		{"Good", good, []string{"check", "--require", "./..."}, 0, "ok: 1 of 1 exported symbols have a contract\n"},
-		{"BadPrintsFileAndLine", bad, []string{"check"}, cliutil.ExitKnownRuntimeError, "/m.go:5: F: Since is required (missing-field)\n"},
-		{"BadPrintsWhenQuiet", bad, []string{"check", "--quiet"}, cliutil.ExitKnownRuntimeError, "/m.go:5: F: Since is required (missing-field)\n"},
+		{"Good", good, []string{"check", "--require", "./..."}, 0, "ok: 1 of 1 exported symbols have a contract\nfiles on spec v0.1: 1\n"},
+		{"BadPrintsFileAndLine", bad, []string{"check"}, cliutil.ExitKnownRuntimeError, "/m.go:7: F: Since is required (missing-field)\n"},
+		{"BadPrintsWhenQuiet", bad, []string{"check", "--quiet"}, cliutil.ExitKnownRuntimeError, "/m.go:7: F: Since is required (missing-field)\n"},
 		{"ContractsAreOptional", bare, []string{"check"}, 0, "ok: 0 of 1 exported symbols have a contract\n"},
 		{"RequireFlag", bare, []string{"check", "--require", "./..."}, cliutil.ExitKnownRuntimeError, missing},
 		{"RequireInConfig", configured, []string{"check"}, cliutil.ExitKnownRuntimeError, missing},
@@ -67,10 +66,9 @@ func TestCheckCommand(t *testing.T) {
 }
 
 func TestIndexCommand(t *testing.T) {
-	got := run(t, writeModule(t, map[string]string{"m.go": "package m\n\n" + block + "func F() {}\n"}), "index")
+	got := run(t, writeModule(t, map[string]string{"m.go": "//stability:spec v0.1\n\npackage m\n\n" + block + "func F() {}\n"}), "index")
 	want := `{
   "version": 1,
-  "spec_version": "` + stability.SpecVersion + `",
   "module": "example.com/m",
   "packages": [
     {
@@ -82,7 +80,8 @@ func TestIndexCommand(t *testing.T) {
           "name": "F",
           "kind": "func",
           "file": "m.go",
-          "line": 6,
+          "line": 8,
+          "spec": "v0.1",
           "contract": {
             "stability": "experimental",
             "since": {

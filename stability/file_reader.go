@@ -16,6 +16,10 @@ type fileReader struct {
 	owned    map[*ast.CommentGroup]bool
 	symbols  []Symbol
 	problems []Problem
+
+	spec          SpecVersion // Empty when the file's line is missing or wrong.
+	specFound     bool
+	firstContract int // Line of the first contract, or 0.
 }
 
 // parent is what a member can inherit from: a type, a field that is itself a
@@ -31,6 +35,7 @@ func newFileReader(fset *token.FileSet, file *ast.File, rel dt.RelFilepath) *fil
 }
 
 func (r *fileReader) read() {
+	r.readSpec()
 	for _, decl := range r.file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
@@ -39,6 +44,7 @@ func (r *fileReader) read() {
 			r.readGenDecl(d)
 		}
 	}
+	r.checkSpec()
 	r.findUnattached()
 }
 
@@ -233,6 +239,9 @@ func (r *fileReader) addSymbol(sym Symbol, node ast.Node, doc *ast.CommentGroup,
 		})
 		sym.reported = true
 	}
+	if sym.Contract != nil {
+		sym.Spec = r.spec
+	}
 	r.symbols = append(r.symbols, sym)
 	return &parent{name: sym.Name, contract: sym.Contract, declared: declared}
 }
@@ -260,6 +269,9 @@ func (r *fileReader) attach(sym *Symbol, doc *ast.CommentGroup, p *parent) (decl
 		goto end
 	}
 	declared = true
+	if r.firstContract == 0 || b.line < r.firstContract {
+		r.firstContract = b.line
+	}
 	switch {
 	case b.inherit:
 		more = inherit(sym, b, p)

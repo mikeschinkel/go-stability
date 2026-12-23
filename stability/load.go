@@ -34,7 +34,7 @@ func Load(args LoadArgs) (index *Index, err error) {
 	l := loader{
 		dir:      args.Dir,
 		fset:     token.NewFileSet(),
-		index:    &Index{Version: IndexVersion, SpecVersion: SpecVersion, Packages: []Package{}},
+		index:    &Index{Version: IndexVersion, Packages: []Package{}},
 		packages: map[packageKey]*Package{},
 	}
 	l.index.Module, err = readModulePath(args.Dir)

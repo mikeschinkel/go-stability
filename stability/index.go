@@ -27,10 +27,9 @@ const (
 
 // Index is every exported symbol in a module and its contract.
 type Index struct {
-	Version     int       `json:"version"`
-	SpecVersion string    `json:"spec_version"`
-	Module      string    `json:"module"`
-	Packages    []Package `json:"packages"`
+	Version  int       `json:"version"`
+	Module   string    `json:"module"`
+	Packages []Package `json:"packages"`
 
 	problems []Problem
 }
@@ -53,6 +52,9 @@ type Symbol struct {
 	// Inherited means the contract is the parent's or the group's, taken by
 	// writing Contract: inherit.
 	Inherited bool `json:"inherited,omitempty"`
+	// Spec is the spec version the symbol's file states. It is empty when the
+	// symbol has no contract.
+	Spec SpecVersion `json:"spec,omitempty"`
 	// Contract is nil when the symbol has none.
 	Contract *Contract `json:"contract"`
 
@@ -98,6 +100,23 @@ func (x *Index) SymbolCount() (total, contracted int) {
 		}
 	}
 	return total, contracted
+}
+
+// SpecFileCounts returns how many files with a contract follow each version of
+// the spec, so that an upgrade made a few files at a time can be followed.
+func (x *Index) SpecFileCounts() (counts map[SpecVersion]int) {
+	seen := map[dt.RelFilepath]bool{}
+	counts = map[SpecVersion]int{}
+	for _, pkg := range x.Packages {
+		for _, sym := range pkg.Symbols {
+			if sym.Spec == "" || seen[sym.File] {
+				continue
+			}
+			seen[sym.File] = true
+			counts[sym.Spec]++
+		}
+	}
+	return counts
 }
 
 func (p Package) missing() (problems []Problem) {

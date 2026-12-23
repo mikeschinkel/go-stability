@@ -65,7 +65,7 @@ func (h hidden) Seen() {}
 }
 
 func TestInherit(t *testing.T) {
-	index := load(t, map[string]string{"m.go": "package m\n\n" + block + `type T struct {
+	index := load(t, map[string]string{"m.go": "//stability:spec v0.1\n\npackage m\n\n" + block + `type T struct {
 	// Contract: inherit
 	A int
 	// Contract:

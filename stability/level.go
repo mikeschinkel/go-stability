@@ -6,9 +6,6 @@ import (
 	"slices"
 )
 
-// SpecVersion is the version of the Go Stability spec this package implements.
-const SpecVersion = "0.1"
-
 // Level is a contract's stability level.
 type Level string
 

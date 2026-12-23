@@ -10,12 +10,11 @@ import (
 	"github.com/mikeschinkel/go-cliutil"
 	"github.com/mikeschinkel/go-dt"
 	"github.com/mikeschinkel/go-dt/appinfo"
-	"github.com/mikeschinkel/go-stability/stability"
 )
 
 const (
 	appName    = "go-stability"
-	appDescr   = "Read and check the stability contracts in a Go module (spec " + stability.SpecVersion + ")"
+	appDescr   = "Read and check the stability contracts in a Go module"
 	configSlug = dt.PathSegment("go-stability")
 	configFile = dt.RelFilepath("config.json")
 )
