@@ -443,7 +443,7 @@ Each program has one description file, in JSON, that says which command lines ar
   "command": {
     "name": "example",
     "flags": [
-      {"name": "--dir", "aliases": ["-d"], "cascades": true, "value": {"type": "path", "default": "."}}
+      {"name": "--dir", "aliases": ["-d"], "subcommands_inherit": true, "value": {"type": "path", "default": "."}}
     ],
     "exit_codes": [{"code": 0}, {"code": 1, "description": "The command failed"}],
     "commands": [
@@ -467,7 +467,7 @@ Each program has one description file, in JSON, that says which command lines ar
 |---|---|
 | The file | `spec_version`, `command`, `conventions` |
 | Command | `name`, `aliases`, `flags`, `arguments`, `commands`, `exit_codes`, `rules`, `syntax`, `hidden` |
-| Flag | `name`, `aliases`, `value`, `required`, `repeatable`, `cascades`, `hidden` |
+| Flag | `name`, `aliases`, `value`, `required`, `repeatable`, `subcommands_inherit`, `hidden` |
 | Argument | `name`, `required`, `type`, `default`, `accepted_values`, `min`, `max` |
 | A flag's `value` | `name`, `type`, `default`, `accepted_values`, `min`, `max` |
 | Exit code | `code` |
@@ -477,7 +477,7 @@ Each program has one description file, in JSON, that says which command lines ar
 Everything but the file, a rule and the conventions can also have a `description`, which is for people and isn't part of the contract. Neither is `hidden`.
 
 - Flag names are plain text, so `-name`, `--name` and `/name` all work. A flag without a `value` is a switch.
-- `cascades` means the commands under this one accept the flag too.
+- `subcommands_inherit` means the commands under this one accept the flag too. Only the flag is inherited: its contract stays with the command that lists it, and the other commands don't repeat it.
 - `repeatable` means the flag can be given more than once.
 - `min` and `max` are how many values an argument or a flag takes. Without either it takes one, with only `min` there is no limit, and with only `max` it takes at least one.
 - `accepted_values` is a closed list. Leave it out if new values may be added, and say so in the contract's `note`.

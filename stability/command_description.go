@@ -26,7 +26,7 @@ func commandShape() *jsonShape {
 	argument.fields["required"] = boolShape
 	flag := &jsonShape{kind: jsonObject, required: []string{"name"}, fields: map[string]*jsonShape{
 		"name": stringShape, "aliases": listOf(stringShape), "value": value, "required": boolShape,
-		"repeatable": boolShape, "cascades": boolShape, "description": stringShape, "hidden": boolShape,
+		"repeatable": boolShape, "subcommands_inherit": boolShape, "description": stringShape, "hidden": boolShape,
 	}}
 	exitCode := &jsonShape{kind: jsonObject, required: []string{"code"}, fields: map[string]*jsonShape{
 		"code": numberShape, "description": stringShape,
@@ -96,7 +96,7 @@ end:
 }
 
 // readCommand reads a command and those under it. The inherited names are the
-// cascading flags of the commands above it.
+// flags it accepts from the commands above it.
 func (r *descriptionReader) readCommand(node jsonNode, parent string, inherited []string) {
 	command := describedCommand{name: node.textOf("name"), parent: parent}
 	if strings.ContainsRune(command.name, ' ') {
@@ -106,7 +106,7 @@ func (r *descriptionReader) readCommand(node jsonNode, parent string, inherited 
 	if parent != "" {
 		command.name = parent + " " + command.name
 	}
-	flags, cascading := r.readFlags(node, command.name)
+	flags, inheritable := r.readFlags(node, command.name)
 	command.members = append(command.members, flagNames(node)...)
 	command.members = append(command.members, r.readArguments(node, command.name)...)
 	command.members = append(command.members, r.readExitCodes(node, command.name)...)
@@ -115,7 +115,7 @@ func (r *descriptionReader) readCommand(node jsonNode, parent string, inherited 
 	r.commands = append(r.commands, command)
 	r.checkCommandNames(node, command.name)
 	for _, child := range node.itemsOf("commands") {
-		r.readCommand(child, command.name, slices.Concat(cascading, inherited))
+		r.readCommand(child, command.name, slices.Concat(inheritable, inherited))
 	}
 }
 
@@ -128,20 +128,20 @@ func flagNames(command jsonNode) (names []string) {
 
 // readFlags returns every name of the command's flags, and those that the
 // commands under it accept too.
-func (r *descriptionReader) readFlags(command jsonNode, owner string) (names, cascading []string) {
-	var cascades, value jsonNode
+func (r *descriptionReader) readFlags(command jsonNode, owner string) (names, inheritable []string) {
+	var inherit, value jsonNode
 
 	for _, flag := range command.itemsOf("flags") {
 		own := allNames(flag)
 		names = r.addNames(names, own, flag.line, owner)
-		cascades, _ = flag.member("cascades")
-		if cascades.text == "true" {
-			cascading = append(cascading, own...)
+		inherit, _ = flag.member("subcommands_inherit")
+		if inherit.text == "true" {
+			inheritable = append(inheritable, own...)
 		}
 		value, _ = flag.member("value")
 		r.checkCount(value, owner+" "+flag.textOf("name"))
 	}
-	return names, cascading
+	return names, inheritable
 }
 
 func (r *descriptionReader) readArguments(command jsonNode, owner string) (names []string) {

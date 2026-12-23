@@ -11,7 +11,7 @@ const toolDescription = `{
   "spec_version": "v0.1",
   "command": {
     "name": "tool",
-    "flags": [{"name": "--dir", "aliases": ["-d"], "cascades": true, "value": {"type": "path"}}],
+    "flags": [{"name": "--dir", "aliases": ["-d"], "subcommands_inherit": true, "value": {"type": "path"}}],
     "exit_codes": [{"code": 0}, {"code": 4}],
     "commands": [
       {"name": "add", "arguments": [{"name": "files", "min": 1}],
