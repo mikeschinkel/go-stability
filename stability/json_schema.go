@@ -11,6 +11,9 @@ type schemaReader struct {
 	fields []string
 	// unread is every reference that could not be followed.
 	unread []string
+	// places holds the parts of the schema that describe each path. It is nil
+	// when only the fields are needed.
+	places map[string][]jsonNode
 }
 
 // schemaFields returns the path of each field in the schema as a JSON Pointer,
@@ -31,12 +34,14 @@ func (r *schemaReader) read(node jsonNode, path string, refs []string) {
 		case "properties":
 			r.readProperties(m.value, path, refs)
 		case "items", "additionalProperties":
-			r.read(m.value, path+"/*", refs)
+			r.readPlace(m.value, path+"/*", refs)
 		case "prefixItems":
-			r.readEach(m.value, path+"/*", refs)
+			for _, item := range m.value.items {
+				r.readPlace(item, path+"/*", refs)
+			}
 		case "patternProperties":
 			for _, pattern := range m.value.members {
-				r.read(pattern.value, path+"/*", refs)
+				r.readPlace(pattern.value, path+"/*", refs)
 			}
 		case "allOf", "anyOf", "oneOf":
 			r.readEach(m.value, path, refs)
@@ -44,6 +49,14 @@ func (r *schemaReader) read(node jsonNode, path string, refs []string) {
 			r.read(m.value, path, refs)
 		}
 	}
+}
+
+// readPlace reads the schema of a field, or of a list's items.
+func (r *schemaReader) readPlace(node jsonNode, path string, refs []string) {
+	if r.places != nil && node.kind == jsonObject {
+		r.places[path] = append(r.places[path], node)
+	}
+	r.read(node, path, refs)
 }
 
 func (r *schemaReader) readEach(list jsonNode, path string, refs []string) {
@@ -60,7 +73,7 @@ func (r *schemaReader) readProperties(node jsonNode, path string, refs []string)
 		if !slices.Contains(r.fields, field) {
 			r.fields = append(r.fields, field)
 		}
-		r.read(m.value, field, refs)
+		r.readPlace(m.value, field, refs)
 	}
 }
 

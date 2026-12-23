@@ -65,6 +65,7 @@ func (r *contractsReader) readDescription(entry Entry) (commands []describedComm
 	r.problems = append(r.problems, reader.problems...)
 	if len(reader.problems) == 0 {
 		commands = reader.commands
+		r.described[entry.Name] = reader.root
 	}
 end:
 	return commands

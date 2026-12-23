@@ -31,6 +31,9 @@ type contractsReader struct {
 	problems []Problem
 	missing  []missingEntry
 	root     jsonNode
+	// The files that contracts name, by the contract's name.
+	schemas   map[string]jsonNode
+	described map[string]jsonNode
 }
 
 // missingEntry is something a schema or description defines that has no
@@ -41,7 +44,12 @@ type missingEntry struct {
 }
 
 func newContractsReader(dir dt.DirPath) *contractsReader {
-	return &contractsReader{dir: dir, file: &ContractsFile{Path: ContractsPath, Entries: []Entry{}}}
+	return &contractsReader{
+		dir:       dir,
+		file:      &ContractsFile{Path: ContractsPath, Entries: []Entry{}},
+		schemas:   map[string]jsonNode{},
+		described: map[string]jsonNode{},
+	}
 }
 
 func (r *contractsReader) read(data []byte) {
@@ -409,6 +417,7 @@ func (r *contractsReader) schemaFields(entry Entry) (fields []string, ok bool) {
 		r.add(BadSchema, entry.Line, entry.String(), string(entry.Schema)+" is not a JSON object")
 		goto end
 	}
+	r.schemas[entry.Name] = root
 	fields, unread = schemaFields(root)
 	for _, ref := range unread {
 		r.add(BadSchema, entry.Line, entry.String(), string(entry.Schema)+" has a $ref that can't be followed: "+ref+"; a reference must point inside the same file")

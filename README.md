@@ -138,7 +138,7 @@ A contract that breaks the spec is reported in every package, whatever the patte
 | `wrong-order` | A symbol is deprecated before it was added, or removed before it was deprecated |
 | `notice-too-short` | `RemoveAfter` is inside the notice period |
 
-`lint` can't see releases, so it doesn't check the 2 minor releases part of a notice period.
+`lint` can't see releases, so it doesn't check the 2 minor releases part of a notice period. `compare` does.
 
 `lint` also reads `.go-stability/contracts.json`, if the module has one, and compares each `format` contract with its JSON Schema and each `command` contract with the file that describes the command.
 
@@ -194,6 +194,37 @@ Exported symbols: 88
 
 If the module has a contracts file, `status` counts its contracts at each level too. `--json` writes the counts as JSON.
 
+### `gostab compare`
+
+`compare` finds what changed since an earlier release, and fails if a change breaks a contract that release made:
+
+```text
+$ gostab compare --release v1.5.0
+extension/hook.go: Hook.Name: removed, but it was stable in v1.4.0; put it back and deprecate it first, with 18 months of notice (removed-without-notice)
+extension/run.go:31: Run: changed from func(string) to func(string, int); it is stable, so this needs a major release (v2.0.0, not v1.5.0) (release-too-small)
+compared with v1.4.0, which has 88 contracts: 3 changes, which need at least a major release
+Error: contract problems found; meta: count=2
+```
+
+- It compares the files in the module's directory, committed or not, with the latest release tag before `HEAD`. Use `--from v1.3.0` to choose another. In a module that isn't at the repository's root, tags start with its directory, such as `stability/v0.1.0`.
+- `--release` is the version you're about to tag. Without it, `compare` allows what a minor release may change.
+- The contracts in the earlier release are the promise. Something that had no contract there can change freely.
+- Go symbols are compared with [`apidiff`](https://pkg.go.dev/golang.org/x/exp/apidiff). A module with files for only some operating systems is compared for Linux, macOS and Windows.
+- Text, formats, commands, protocols and environment variables are compared by what `contracts.json`, the JSON Schemas and the command descriptions say.
+- `compare` can't see a change in what a function does or what a field means.
+- `--json` writes every change, and the smallest release each one needs.
+
+It never uses the network, so both versions must build from the module cache or a `vendor` directory. In CI, fetch the full history and its tags, because `compare` refuses a shallow clone. It only reads the repository.
+
+| Problem | Meaning |
+|---|---|
+| `removed-without-notice` | Something `stable`, `provisional` or `obsolete` was removed and never deprecated |
+| `removed-too-soon` | Something deprecated was removed before its `RemoveAfter` date or `RemoveVersion`, or with fewer than 2 minor releases of notice |
+| `release-too-small` | A change needs a minor or major release |
+| `promise-lowered` | A contract is gone or promises less than it did, without a deprecation |
+| `notice-changed` | A deprecation names the wrong earlier level or release, or its notice became shorter |
+| `protocol-broken` | A format changed in a way that breaks a `stable` or `provisional` protocol |
+
 ### `gostab draft`
 
 `draft` writes the first contracts for a module that has few or none. Everything `lint` would report as having no contract gets an `experimental` one, and members of types, groups and entries get `inherit`. An experimental contract promises nothing, so review the result and raise the level where you want to promise more.
@@ -242,7 +273,6 @@ problems, err := index.Lint(stability.LintArgs{})
 
 ### Planned
 
-- Detect breaking changes since an earlier git tag with `golang.org/x/exp/apidiff`, and apply each symbol's level and notice period
 - Check that changes to contracted symbols have a changelog entry, and draft the missing ones
 
 ## Best Practices

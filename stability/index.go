@@ -36,6 +36,10 @@ type Index struct {
 	sources  map[dt.RelFilepath]source
 	missing  []missingEntry
 	root     jsonNode // The contracts file.
+	// schemas holds each format's JSON Schema, and described each program's
+	// command description, by name.
+	schemas   map[string]jsonNode
+	described map[string]jsonNode
 }
 
 // Package is one package of the module.

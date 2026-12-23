@@ -275,6 +275,8 @@ func (l *loader) loadContracts() (err error) {
 	l.index.Contracts = r.file
 	l.index.missing = r.missing
 	l.index.root = r.root
+	l.index.schemas = r.schemas
+	l.index.described = r.described
 	l.index.problems = append(l.index.problems, r.problems...)
 end:
 	return err

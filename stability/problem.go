@@ -84,6 +84,20 @@ const (
 	// RemovalDue is a warning about something deprecated that is still there
 	// after its RemoveAfter date.
 	RemovalDue ProblemKind = "removal-due"
+
+	// RemovedWithoutNotice is something removed that was never deprecated.
+	RemovedWithoutNotice ProblemKind = "removed-without-notice"
+	// RemovedTooSoon is something removed before its notice ended.
+	RemovedTooSoon ProblemKind = "removed-too-soon"
+	// ReleaseTooSmall is a change that needs a larger version bump.
+	ReleaseTooSmall ProblemKind = "release-too-small"
+	// PromiseLowered is a contract that promises less than it did.
+	PromiseLowered ProblemKind = "promise-lowered"
+	// NoticeChanged is a deprecation that doesn't match the earlier release.
+	NoticeChanged ProblemKind = "notice-changed"
+	// ProtocolBroken is a breaking change to a format in a protocol that
+	// promises not to have one.
+	ProtocolBroken ProblemKind = "protocol-broken"
 )
 
 // ProblemKinds returns every kind of problem.
@@ -97,6 +111,8 @@ func ProblemKinds() []ProblemKind {
 		MalformedFile, UnknownKind, DuplicateName, BadValue, BadSchema,
 		BadDescription,
 		UnknownMember, UnknownProtocol, UnreadValue, RemovalDue,
+		RemovedWithoutNotice, RemovedTooSoon, ReleaseTooSmall, PromiseLowered,
+		NoticeChanged, ProtocolBroken,
 	}
 }
 
@@ -120,8 +136,11 @@ func (p Problem) position() string {
 	var sb strings.Builder
 
 	sb.WriteString(string(p.File))
-	sb.WriteString(":")
-	sb.WriteString(strconv.Itoa(p.Line))
+	if p.Line > 0 {
+		// Something removed has no line.
+		sb.WriteString(":")
+		sb.WriteString(strconv.Itoa(p.Line))
+	}
 	sb.WriteString(": ")
 	if p.Warning {
 		sb.WriteString("warning: ")

@@ -8,8 +8,13 @@ import (
 	"github.com/mikeschinkel/go-stability/stability"
 )
 
-// warningKinds are the kinds that only the tests in this file cover.
-var warningKinds = []stability.ProblemKind{stability.UnreadValue, stability.RemovalDue}
+// warningKinds are the kinds that TestLintProblems doesn't cover.
+var warningKinds = []stability.ProblemKind{
+	stability.UnreadValue, stability.RemovalDue,
+	// These are in compare_test.go.
+	stability.RemovedWithoutNotice, stability.RemovedTooSoon, stability.ReleaseTooSmall,
+	stability.PromiseLowered, stability.NoticeChanged, stability.ProtocolBroken,
+}
 
 func lintArgs(t *testing.T, index *stability.Index, args stability.LintArgs) []string {
 	t.Helper()

@@ -135,6 +135,7 @@ How long a deprecated symbol must stay depends on its level before it was deprec
 | **experimental** | The `RemoveAfter` date you choose |
 | **internal** | The `RemoveAfter` date you choose |
 
+- A minor release counts once, whatever its patches. The release that removes the symbol counts too: something deprecated in v1.7.0 can go in v1.9.0 or later, if its date has passed.
 - We meet industry minimums (including OpenTelemetry) and may exceed them
 - Each symbol's contract is authoritative
 
@@ -409,6 +410,7 @@ A contract's fields are the ones a `Contract:` block has, in snake case: `stabil
 ### Text
 
 - A text contract's `name` only names a group of texts. Each member is one text, exactly as the source writes it: `"not found"`.
+- New wording is a breaking change, not a removal, because a program can't print both texts during a notice period.
 - **Text built at run time needs a template.** The contract is on the template that values are applied to, such as `"cannot open %s"`, not on what it produces. Text that is put together in any other way can't have a contract.
 
 ### Covering a Whole Kind
@@ -427,6 +429,8 @@ A project chooses which kinds it covers. Choosing one means that everything of t
 | `written` | Removing or renaming a field, changing its type or meaning, or no longer always writing it; adding a value to a closed list | Adding a field. Readers must ignore fields they don't know |
 | `read` | Removing or renaming a field, narrowing its type, changing its meaning, or requiring one that was optional; dropping an accepted value | Adding an optional field, or making a required field optional |
 | `both` | Anything that breaks either | Only what breaks neither |
+
+A breaking change to a format that is in a `stable` or `provisional` protocol needs a new version of the protocol, even in a major release. The old version stays as it was, and goes through the normal deprecation.
 
 A list of allowed values written as `enum` is closed. To leave it open, so that readers must expect new values, write it as `"anyOf": [{"enum": ["a", "b"]}, {"type": "string"}]`. Adding an optional key to a config file isn't a break, even though an older program may reject the newer file.
 

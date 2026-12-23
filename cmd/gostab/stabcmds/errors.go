@@ -7,8 +7,10 @@ import (
 var (
 	// ErrInvalidDir means --dir can't be used as a directory.
 	ErrInvalidDir = errors.New("invalid module directory")
-	// ErrProblemsFound means lint found at least one problem.
+	// ErrProblemsFound means lint or compare found at least one problem.
 	ErrProblemsFound = errors.New("contract problems found")
+	// ErrInvalidVersionFlag means a flag needs a version like v1.2.3.
+	ErrInvalidVersionFlag = errors.New("invalid version")
 	// ErrInvalidSince means --since is missing or is not a version.
 	ErrInvalidSince = errors.New("invalid --since")
 	// ErrWriteDraft means a drafted file could not be saved.

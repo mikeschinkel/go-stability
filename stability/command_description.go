@@ -56,6 +56,7 @@ func descriptionShape() *jsonShape {
 // descriptionReader reads and checks a description file.
 type descriptionReader struct {
 	path     dt.RelFilepath
+	root     jsonNode
 	commands []describedCommand
 	problems []Problem
 }
@@ -87,6 +88,7 @@ func (r *descriptionReader) read(data []byte) {
 		// The rest needs a file with the right shape.
 		goto end
 	}
+	r.root = root
 	command, _ = root.member("command")
 	r.readCommand(command, "", nil)
 end:

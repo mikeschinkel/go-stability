@@ -19,6 +19,17 @@ var (
 	ErrInvalidJSON = errors.New("invalid JSON")
 	// ErrInvalidCover means a kind to cover is not in the spec.
 	ErrInvalidCover = errors.New("cannot cover this kind")
+	// ErrCompare means two versions of a module could not be compared.
+	ErrCompare = errors.New("cannot compare releases")
+	// ErrGit means a git command failed.
+	ErrGit = errors.New("git failed")
+	// ErrShallowClone means the clone may lack earlier releases.
+	ErrShallowClone = errors.New("the clone is shallow, so releases may be missing; fetch the full history and its tags")
+	// ErrNoSuchRelease means no tag before HEAD names the version.
+	ErrNoSuchRelease = errors.New("no such release")
+	// ErrTypeCheck means a version of the module doesn't build without the
+	// network.
+	ErrTypeCheck = errors.New("cannot type-check packages")
 	// ErrDraft means contracts can't be drafted until a file is fixed.
 	ErrDraft = errors.New("cannot draft contracts")
 	// ErrInvalidTextFunction means a text function is written wrongly.
