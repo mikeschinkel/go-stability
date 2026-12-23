@@ -74,6 +74,12 @@ const (
 	UnknownMember ProblemKind = "unknown-member"
 	// UnknownProtocol is a format's protocol that has no contract.
 	UnknownProtocol ProblemKind = "unknown-protocol"
+	// UnreadValue is a warning about text, or an environment variable's name,
+	// that is built at run time.
+	UnreadValue ProblemKind = "unread-value"
+	// RemovalDue is a warning about something deprecated that is still there
+	// after its RemoveAfter date.
+	RemovalDue ProblemKind = "removal-due"
 )
 
 // ProblemKinds returns every kind of problem.
@@ -85,7 +91,7 @@ func ProblemKinds() []ProblemKind {
 		WrongOrder, NoticeTooShort, MissingSpecVersion, BadSpecVersion,
 		BadDirective, UncontractedFile, UnexpectedContract, MoreStableThanParent,
 		MalformedFile, UnknownKind, DuplicateName, BadValue, BadSchema,
-		UnknownMember, UnknownProtocol,
+		UnknownMember, UnknownProtocol, UnreadValue, RemovalDue,
 	}
 }
 
@@ -96,6 +102,8 @@ type Problem struct {
 	Line    int            `json:"line"`
 	Symbol  string         `json:"symbol,omitempty"`
 	Message string         `json:"message"`
+	// Warning means the problem doesn't break the spec, so lint doesn't fail.
+	Warning bool `json:"warning,omitempty"`
 }
 
 // String returns the problem as file:line: symbol: message (kind).
@@ -106,6 +114,9 @@ func (p Problem) String() string {
 	sb.WriteString(":")
 	sb.WriteString(strconv.Itoa(p.Line))
 	sb.WriteString(": ")
+	if p.Warning {
+		sb.WriteString("warning: ")
+	}
 	if p.Symbol != "" {
 		sb.WriteString(p.Symbol)
 		sb.WriteString(": ")

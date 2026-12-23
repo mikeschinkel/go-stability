@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"time"
 
 	"github.com/mikeschinkel/go-cliutil"
 	"github.com/mikeschinkel/go-dt"
@@ -14,21 +15,27 @@ import (
 type LintArgs struct {
 	Dir     dt.DirPath
 	Require []string
+	Config  *Config
 	JSON    bool
 	Writer  cliutil.Writer
 }
 
 // Lint prints every problem with a module's contracts and returns
-// ErrProblemsFound if there are any. Problems print even with --quiet.
+// ErrProblemsFound if any is more than a warning. Problems print even with --quiet.
 func Lint(args LintArgs) (err error) {
 	var index *stability.Index
 	var problems []stability.Problem
+	var errorCount int
 
-	index, err = stability.Load(stability.LoadArgs{Dir: args.Dir})
+	index, err = stability.Load(stability.LoadArgs{Dir: args.Dir, TextFunctions: args.Config.TextFunctions})
 	if err != nil {
 		goto end
 	}
-	problems, err = index.Lint(stability.LintArgs{Require: args.Require})
+	problems, err = index.Lint(stability.LintArgs{
+		Require: args.Require,
+		Cover:   args.Config.Cover,
+		Today:   today(),
+	})
 	if err != nil {
 		goto end
 	}
@@ -43,8 +50,9 @@ func Lint(args LintArgs) (err error) {
 	if err != nil {
 		goto end
 	}
-	if len(problems) > 0 {
-		err = NewErr(ErrProblemsFound, "count", len(problems))
+	errorCount = stability.CountErrors(problems)
+	if errorCount > 0 {
+		err = NewErr(ErrProblemsFound, "count", errorCount)
 		goto end
 	}
 	if !args.JSON {
@@ -52,6 +60,12 @@ func Lint(args LintArgs) (err error) {
 	}
 end:
 	return err
+}
+
+// today returns the date in UTC, so that lint gives the same answer in every
+// time zone.
+func today() stability.Date {
+	return stability.Date(time.Now().UTC().Format(time.DateOnly))
 }
 
 func printProblems(w io.Writer, problems []stability.Problem) (err error) {

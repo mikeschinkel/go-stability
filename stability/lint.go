@@ -15,12 +15,23 @@ type LintArgs struct {
 	// packages and internal directories, which other modules can't import.
 	// With no patterns, Lint requires contracts in every importable package.
 	Require []string
+	// Cover lists the kinds whose every use in the source must have a contract
+	// in the contracts file. Lint can look for text and env; format and
+	// protocol have nothing to look for, because their contracts are the list.
+	Cover []ContractKind
+	// Today turns on warnings about removals that are due. With no date there
+	// are none.
+	Today Date
 }
 
 // Lint returns every problem with the module's contracts, by file and line.
 func (x *Index) Lint(args LintArgs) (problems []Problem, err error) {
 	var required []Package
 
+	err = validateCover(args.Cover)
+	if err != nil {
+		goto end
+	}
 	problems = slices.Clone(x.problems)
 	required, err = x.match(args.Require)
 	if err != nil {
@@ -29,6 +40,8 @@ func (x *Index) Lint(args LintArgs) (problems []Problem, err error) {
 	for _, pkg := range required {
 		problems = append(problems, pkg.missing()...)
 	}
+	problems = append(problems, x.checkCovered(args.Cover)...)
+	problems = append(problems, x.removalsDue(args.Today)...)
 	sortProblems(problems)
 end:
 	return problems, err

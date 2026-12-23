@@ -32,6 +32,7 @@ type Index struct {
 	Contracts *ContractsFile `json:"contracts,omitempty"`
 
 	problems []Problem
+	calls    []sourceCall
 }
 
 // Package is one package of the module.

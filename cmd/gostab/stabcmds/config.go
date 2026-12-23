@@ -6,6 +6,7 @@ import (
 	"github.com/mikeschinkel/go-cfgstore"
 	"github.com/mikeschinkel/go-cliutil"
 	"github.com/mikeschinkel/go-dt"
+	"github.com/mikeschinkel/go-stability/stability"
 )
 
 var _ cliutil.Config = (*Config)(nil)
@@ -17,6 +18,11 @@ type Config struct {
 	// a contract. When it is empty, every importable package must have them.
 	// The --require flag replaces it.
 	Require []string `json:"require"`
+	// Cover lists the kinds of contract beyond Go symbols that the module
+	// covers completely, such as text.
+	Cover []stability.ContractKind `json:"cover"`
+	// TextFunctions lists more functions whose arguments are text.
+	TextFunctions []string `json:"text_functions"`
 }
 
 // Config marks Config as a cliutil.Config.
@@ -25,9 +31,12 @@ func (*Config) Config() {}
 // RootConfig marks Config as a cfgstore.RootConfig.
 func (*Config) RootConfig() {}
 
-// ApplyDefaults sets no patterns, which requires contracts everywhere.
+// ApplyDefaults sets no patterns, which requires contracts for every exported
+// symbol, and covers nothing beyond Go symbols.
 func (c *Config) ApplyDefaults(cfgstore.DefaultsArgs) error {
 	c.Require = []string{}
+	c.Cover = []stability.ContractKind{}
+	c.TextFunctions = []string{}
 	return nil
 }
 

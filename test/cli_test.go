@@ -137,6 +137,31 @@ func TestLintJSON(t *testing.T) {
 	}
 }
 
+func TestLintConfig(t *testing.T) {
+	src := "//stability:none\n\npackage m\n\nimport \"example.com/term\"\n\nfunc F(s string) {\n\tterm.Say(\"hello\")\n\tterm.Say(s)\n}\n"
+	config := `{"cover": ["text"], "text_functions": ["example.com/term.Say"]}`
+	dir := writeModule(t, map[string]string{"m.go": src, ".go-stability/config.json": config})
+	got := run(t, dir, "lint")
+	want := string(dir) + "/m.go:8: text \"hello\": has no contract in .go-stability/contracts.json (missing-contract)\n" +
+		string(dir) + "/m.go:9: warning: this text is built at run time"
+	if got.ExitCode != cliutil.ExitKnownRuntimeError || !strings.HasPrefix(got.Stdout, want) {
+		t.Errorf("exit %d, stdout:\n%s", got.ExitCode, got.Stdout)
+	}
+	// A warning alone doesn't fail.
+	dir = writeModule(t, map[string]string{
+		"m.go": src, ".go-stability/config.json": config,
+		contractsFile: contracts(`{"kind": "text", "name": "greetings", ` + jsonLevel + `, "members": {"hello": "inherit"}}`),
+	})
+	got = run(t, dir, "lint")
+	if got.ExitCode != 0 || !strings.Contains(got.Stdout, "warning: ") {
+		t.Errorf("exit %d, stdout:\n%s", got.ExitCode, got.Stdout)
+	}
+	got = run(t, writeModule(t, map[string]string{".go-stability/config.json": `{"cover": ["words"]}`}), "lint")
+	if got.ExitCode == 0 || !strings.Contains(got.Err.Error(), "cannot cover this kind") {
+		t.Errorf("exit %d, err %v", got.ExitCode, got.Err)
+	}
+}
+
 func TestStatusCommand(t *testing.T) {
 	dir := writeModule(t, map[string]string{
 		"a.go": contract("Stability: stable", "Since: v1.0.0 (2023-01-10)"),

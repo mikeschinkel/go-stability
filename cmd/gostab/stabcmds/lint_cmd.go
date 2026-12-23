@@ -40,14 +40,17 @@ func NewLintCmd() cliutil.Command {
 // Handle lints the module.
 func (c *LintCmd) Handle(args cliutil.HandleArgs) (err error) {
 	var dir dt.DirPath
+	var config *Config
 
 	dir, err = args.OptionsAs[*Options]().Dir()
 	if err != nil {
 		goto end
 	}
+	config = cliutil.ConfigAs[*Config](args.Config)
 	err = Lint(LintArgs{
 		Dir:     dir,
-		Require: requirePatterns(c.require, cliutil.ConfigAs[*Config](args.Config)),
+		Require: requirePatterns(c.require, config),
+		Config:  config,
 		JSON:    c.json,
 		Writer:  args.Writer,
 	})

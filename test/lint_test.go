@@ -414,6 +414,9 @@ func TestProblems(t *testing.T) {
 	for _, tt := range contractsFileCases {
 		seen[tt.kind] = true
 	}
+	for _, kind := range warningKinds {
+		seen[kind] = true
+	}
 	for _, kind := range stability.ProblemKinds() {
 		if !seen[kind] {
 			t.Errorf("no test covers problem %s", kind)

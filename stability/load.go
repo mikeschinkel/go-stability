@@ -21,6 +21,10 @@ const goModFile = dt.RelFilepath("go.mod")
 type LoadArgs struct {
 	// Dir is the module's root, the directory that holds its go.mod.
 	Dir dt.DirPath
+	// TextFunctions names more functions whose literal arguments are text that
+	// needs a contract, such as "example.com/term.Printf", or ".Printf" for a
+	// method of that name. The ones in errors, fmt and log are known.
+	TextFunctions []string
 }
 
 // Load reads every package in a module and the contracts on its exported
@@ -36,7 +40,14 @@ func Load(args LoadArgs) (index *Index, err error) {
 		fset:     token.NewFileSet(),
 		index:    &Index{Version: IndexVersion, Packages: []Package{}},
 		packages: map[packageKey]*Package{},
+
+		constants: map[packageKey]stringConstants{},
 	}
+	err = validateTextFunctions(args.TextFunctions)
+	if err != nil {
+		goto end
+	}
+	l.functions = args.TextFunctions
 	l.index.Module, err = readModulePath(args.Dir)
 	if err != nil {
 		goto end
@@ -138,6 +149,10 @@ type loader struct {
 	fset     *token.FileSet
 	index    *Index
 	packages map[packageKey]*Package
+	// constants holds each package's, which its files share.
+	constants map[packageKey]stringConstants
+	callFiles []callFile
+	functions []string
 }
 
 func (l *loader) loadFile(rel dt.RelFilepath) (err error) {
@@ -220,8 +235,22 @@ func (l *loader) addFile(name string, fr *fileReader) {
 		}
 		l.packages[key] = pkg
 	}
+	l.addCalls(key, pkg.ImportPath, fr)
 	pkg.Files = append(pkg.Files, fr.info)
 	pkg.Symbols = append(pkg.Symbols, fr.symbols...)
+}
+
+// addCalls keeps the file until every constant in its package is known.
+func (l *loader) addCalls(key packageKey, importPath string, fr *fileReader) {
+	constants, found := l.constants[key]
+	if !found {
+		constants = stringConstants{}
+		l.constants[key] = constants
+	}
+	constants.add(fr.file)
+	l.callFiles = append(l.callFiles, callFile{
+		fset: l.fset, file: fr.file, rel: fr.rel, pkgPath: importPath, constants: constants, functions: l.functions,
+	})
 }
 
 // loadContracts reads the module's contracts file, if it has one.
@@ -261,5 +290,8 @@ func (l *loader) finish() {
 	slices.SortFunc(l.index.Packages, func(a, b Package) int {
 		return cmp.Or(cmp.Compare(a.Dir, b.Dir), cmp.Compare(a.Name, b.Name))
 	})
+	for _, file := range l.callFiles {
+		l.index.calls = append(l.index.calls, file.calls()...)
+	}
 	sortProblems(l.index.problems)
 }

@@ -406,6 +406,15 @@ A contract's fields are the ones a `Contract:` block has, in snake case: `stabil
 
 `text`, `format` and `command` contracts can list their parts in `members`. Each member is either `"inherit"` or a contract of its own, and can't promise more than its parent.
 
+### Text
+
+- A text contract's `name` only names a group of texts. Each member is one text, exactly as the source writes it: `"not found"`.
+- **Text built at run time needs a template.** The contract is on the template that values are applied to, such as `"cannot open %s"`, not on what it produces. Text that is put together in any other way can't have a contract.
+
+### Covering a Whole Kind
+
+A project chooses which kinds it covers. Choosing one means that everything of that kind needs a contract, even if it is only `experimental`, because nobody can know in advance [what other people depend on](https://www.hyrumslaw.com/).
+
 ### Formats
 
 - **`schema`** (required) is the format's JSON Schema file, relative to the module's root. Every field it defines must be a member, and every member must be a field it defines. A `$ref` can point only inside the same file.
@@ -421,7 +430,7 @@ A contract's fields are the ones a `Contract:` block has, in snake case: `stabil
 
 A list of allowed values written as `enum` is closed. To leave it open, so that readers must expect new values, write it as `"anyOf": [{"enum": ["a", "b"]}, {"type": "string"}]`. Adding an optional key to a config file isn't a break, even though an older program may reject the newer file.
 
-TBD: how a `command` describes its command line, and which `text` needs a contract.
+TBD: how a `command` describes its command line.
 
 ## Semver Boundaries
 
