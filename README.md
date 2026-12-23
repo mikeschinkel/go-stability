@@ -2,6 +2,8 @@
 
 Stability Contracts and Level Guarantees for Go projects.
 
+**Spec version:** 0.1
+
 
 Provide **explicit, tool-enforceable stability and error contracts** so Go teams working on packages they distribute to other Go developers can evolve APIs without surprising their downstream users.
 
@@ -58,7 +60,7 @@ We define six levels based on industry research (Apache Flink, Aalyria, GNOME, O
 | **stable** | Production-ready and locked for the current major version. | 18 months | Removal only after notice period, usually in a major release. |
 | **provisional** | Usable but still evolving. | 6 months | Changes allowed after notice, with migration help. |
 | **experimental** | Rapid iteration. | None | Can change or be removed at any time. |
-| **obsolete** | Keep for compatibility, do not use for new code. | N/A | Not removed. |
+| **obsolete** | Keep for compatibility, do not use for new code. | N/A | Not removed unless deprecated first. |
 | **deprecated** | Scheduled for removal. | Per RemoveAfter | Removal only after the promised date. |
 | **internal** | Exported for technical reasons, not public API. | None | Can change at any time. |
 
@@ -146,7 +148,7 @@ We define six levels based on industry research (Apache Flink, Aalyria, GNOME, O
 | **stable** | **18 months** | Deprecate Jan 1, 2024 → Remove no earlier than Jul 1, 2025 |
 | **provisional** | **6 months** | Announce change Jan 1, 2024 → Change no earlier than Jul 1, 2024 |
 | **experimental** | **None** | Can change immediately in any release (still needs changelog) |
-| **obsolete** | N/A | Won't be removed (kept forever for backward compatibility) |
+| **obsolete** | N/A | Won't be removed while obsolete. To remove it, deprecate it first, with 18 months of notice |
 | **deprecated** | Per RemoveAfter | Exact date specified in contract |
 | **internal** | **None** | Not part of public API (still needs changelog) |
 
@@ -159,11 +161,18 @@ Consumers can't control your release schedule, but they can plan around calendar
 
 **Key principle:** You can release `v2.0.0` early or late, but you cannot remove deprecated items before the promised date.
 
-### Deprecation Floor (Minimum)
+### Notice Before Removal
 
-For Deprecated symbols:
+How long a deprecated symbol must stay depends on its level before it was deprecated, which its contract records in `DeprecatedFrom`:
 
-- Minimum removal floor: **2 minor releases or 6 months, whichever is later**
+| Deprecated from | Earliest removal |
+|---|---|
+| **stable** | 18 months or 2 minor releases after deprecation, whichever is later |
+| **obsolete** | 18 months or 2 minor releases after deprecation, whichever is later |
+| **provisional** | 6 months or 2 minor releases after deprecation, whichever is later |
+| **experimental** | The `RemoveAfter` date you choose |
+| **internal** | The `RemoveAfter` date you choose |
+
 - We meet industry minimums (including OpenTelemetry) and may exceed them
 - Each symbol's contract is authoritative
 
@@ -189,13 +198,28 @@ Contracts are declared in doc comments using a rigid, machine-readable block:
 // <Symbol description here>
 //
 // Contract:
-// - Stability: <level>              // REQUIRED
-// - Since: <version> (<date>)       // REQUIRED
-// - RemoveAfter: <date>             // REQUURED for stability=="deprecated"
-// - RemoveVersion: <version>        // Optional (useful for planning/tooling)
-// - UseInstead: <symbol>            // REQUIRED for deprecated/obsolete
-// - Note: <text>                    // Optional
+// - Stability: <level>
+// - Since: <version> (<date>)
+// - Deprecated: <version> (<date>)
+// - DeprecatedFrom: <level>
+// - RemoveAfter: <date>
+// - RemoveVersion: <version>
+// - UseInstead: <symbol>
+// - Note: <text>
 ```
+
+| Field | Required | Allowed |
+|---|---|---|
+| `Stability` | Always | Always |
+| `Since` | Always | Always |
+| `Deprecated` | For `deprecated` | For `deprecated` |
+| `DeprecatedFrom` | For `deprecated` | For `deprecated` |
+| `RemoveAfter` | For `deprecated` | For `deprecated` |
+| `RemoveVersion` | Never | For `deprecated` |
+| `UseInstead` | For `deprecated` and `obsolete` | Always |
+| `Note` | Never | Always |
+
+Each line holds one field and its value. A `//` comment can't follow a value; put explanations in `Note`.
 
 ### Required Fields
 
@@ -207,10 +231,18 @@ Contracts are declared in doc comments using a rigid, machine-readable block:
   - Example: `v1.2.0 (2024-01-15)`
   - Date should match (or be close to) the git tag date
 
+- **`Deprecated`** - Required for deprecated items
+  - Format: same as `Since`
+  - The release that deprecated the symbol, which starts its notice period
+
+- **`DeprecatedFrom`** - Required for deprecated items
+  - Values: any level except `deprecated`
+  - The symbol's level before it was deprecated, which sets the length of its notice period
+
 - **`RemoveAfter`** - Required for deprecated items
   - Format: `<YYYY-MM-DD>`
-  - Must be at least 18 months from Since date for stable items
-  - Must be at least 6 months from deprecation announcement for provisional items
+  - Must be at least 18 months after the `Deprecated` date when deprecated from `stable` or `obsolete`
+  - Must be at least 6 months after the `Deprecated` date when deprecated from `provisional`
   - This is the earliest date the item can be removed
 
 - **`UseInstead`** - Required for deprecated/obsolete items
@@ -229,6 +261,35 @@ Contracts are declared in doc comments using a rigid, machine-readable block:
   - Free-form text explaining context, decisions, or migration guidance
   - Example: `Note: Renamed for consistency with other packages`
 
+### Fields, Interface Methods and Groups
+
+A struct field, an interface method, or a member of a parenthesized `const`, `var` or `type` group either has its own contract or says that it takes its parent's:
+
+```go
+// Config holds application configuration.
+//
+// Contract:
+// - Stability: stable
+// - Since: v1.0.0 (2023-01-10)
+type Config struct {
+    // Host is the server to connect to.
+    //
+    // Contract: inherit
+    Host string
+
+    // Proxy is the proxy to connect through.
+    //
+    // Contract:
+    // - Stability: experimental
+    // - Since: v1.8.0 (2025-02-10)
+    Proxy string
+}
+```
+
+- When a type or group has a contract, each of its exported members must have one or the other. Nothing is inherited silently, so a member nobody has thought about is never mistaken for a promise.
+- A group's contract is the one in the doc comment above `const (`, `var (` or `type (`.
+- A method declared with `func` always needs its own contract.
+
 ### Parsing Specification
 
 For tooling to parse Contract: blocks:
@@ -236,6 +297,11 @@ For tooling to parse Contract: blocks:
 **Block start:**
 ```regex
 ^\s*//\s+Contract:\s*$
+```
+
+**Inherited contract:**
+```regex
+^\s*//\s+Contract:\s+inherit\s*$
 ```
 
 **Field line:**
@@ -292,7 +358,7 @@ How stability levels map to semantic versioning:
 **Major releases (v1.0.0 → v2.0.0):**
 - ✅ Remove deprecated items (if RemoveAfter date has passed)
 - ✅ Breaking changes to stable items
-- ✅ Remove obsolete items (though generally kept for compatibility)
+- ❌ Remove obsolete items that weren't deprecated first
 - ⚠️ Still must honor RemoveAfter dates - can't release v2.0.0 early just to break compatibility
 
 ### v0.x.x
@@ -302,7 +368,7 @@ When major version is 0, the **minor** version indicates breaking changes and th
 **Breaking changes (v0.4.2 → v0.5.0):**
 - ✅ Change stable or provisional items in a breaking way
 - ✅ Remove deprecated items (if RemoveAfter date has passed)
-- ✅ Remove obsolete items (though generally kept for compatibility)
+- ❌ Remove obsolete items that weren't deprecated first
 - ⚠️ Still must honor RemoveAfter dates
 
 **Non-breaking changes (v0.4.2 → v0.4.3):**
@@ -336,15 +402,100 @@ Examples:
 
 TBD: We plan to provide examples and guidance on changelog entries, but want to publish this spec first.
 
-## Tooling Intent
+## Tooling
 
-Tooling will:
-- Extract Contract: blocks into generated JSON index for documentation and CI validation
-- Detect breaking changes to **stable** symbols using `golang.org/x/exp/apidiff`
-- Require contract updates when **provisional** symbols change
-- Require `RemoveAfter` + `UseInstead` for **deprecated** symbols
-- Validate compliance with time-based guarantees
-- Generate changelogs from contract changes
+This repository also holds the tooling: a command, `go-stability`, and the Go package it is built on. Each is its own Go module with its own versions, so a release of a tool never changes the version of the spec.
+
+| Directory | What it is | Version tags |
+|---|---|---|
+| `/` | This spec | `v0.1.0` |
+| `stability/` | The Go package, `github.com/mikeschinkel/go-stability/stability` | `stability/v0.1.0` |
+| `cmd/go-stability/` | The `go-stability` command | `cmd/go-stability/v0.1.0` |
+| `test/` | Tests for both | None |
+
+**Status:** nothing is tagged yet, so build the command from a clone:
+
+```sh
+cd cmd/go-stability && go build -o ~/bin/go-stability .
+```
+
+Run it in the root of the module to read, or name that directory with `--dir`. It parses source without building it, and reads files for every operating system. It leaves out test files, files marked `//go:build ignore`, nested modules, and the directories Go ignores (`vendor`, `testdata`, and names that start with `.` or `_`).
+
+### `go-stability check`
+
+`check` prints one line for each problem and exits with a non-zero status if there are any:
+
+```text
+$ go-stability check --require ./extension/...
+extension/request.go:14: Request: Since is required (missing-field)
+extension/request.go:21: Request.Site: needs its own contract or // Contract: inherit, because Request has a contract (missing-contract)
+Error: contract problems found; meta: count=2
+```
+
+A symbol doesn't need a contract unless you ask for one. `--require` names packages whose every exported symbol must have one, and can be repeated. It takes patterns such as `./extension` and `./...`, or import paths. A `...` pattern leaves out `main` packages and `internal` directories, because other modules can't import them; name one directly to include it.
+
+To require contracts on every run, put the patterns in `.go-stability/config.json` in the module's root:
+
+```json
+{
+  "require": ["./extension/..."]
+}
+```
+
+`check` reports these problems:
+
+| Problem | Meaning |
+|---|---|
+| `malformed-contract` | A line doesn't follow the block format |
+| `duplicate-contract` | A doc comment has two contracts |
+| `unattached-contract` | A contract isn't directly above an exported symbol |
+| `missing-contract` | A symbol needs a contract and has none |
+| `nothing-to-inherit` | `Contract: inherit` has no parent contract to take |
+| `unknown-field` | A field isn't in this spec |
+| `duplicate-field` | A field is given twice |
+| `missing-field` | A field that the level requires is absent |
+| `field-not-allowed` | A field for deprecated symbols is on another level |
+| `trailing-comment` | A `//` comment follows a value |
+| `unknown-level` | A level isn't one of the six, or `DeprecatedFrom` is `deprecated` |
+| `bad-version` | A version isn't written `vX.Y.Z`, or lacks its date |
+| `bad-date` | A date isn't written `YYYY-MM-DD` or doesn't exist |
+| `wrong-order` | A symbol is deprecated before it was added, or removed before it was deprecated |
+| `notice-too-short` | `RemoveAfter` is inside the notice period |
+
+`check` can't see releases, so it doesn't check the 2 minor releases part of a notice period.
+
+### `go-stability index`
+
+`index` writes every exported symbol to standard output as JSON, with its file, line and contract. A symbol without a contract has `"contract": null`, and one that inherits has `"inherited": true` and a copy of the contract it takes.
+
+```json
+{
+  "name": "LoadConfig",
+  "kind": "func",
+  "file": "config.go",
+  "line": 12,
+  "contract": {
+    "stability": "stable",
+    "since": { "version": "v1.2.0", "date": "2023-06-15" }
+  }
+}
+```
+
+### The Go package
+
+```go
+index, err := stability.Load(stability.LoadArgs{Dir: "."})
+if err != nil {
+    return err
+}
+problems, err := index.Check(stability.CheckArgs{Require: []string{"./..."}})
+```
+
+### Planned
+
+- Detect breaking changes since an earlier git tag with `golang.org/x/exp/apidiff`, and apply each symbol's level and notice period
+- Check that changes to contracted symbols have a changelog entry, and draft the missing ones
+- Contracts for JSON formats, CLI commands and flags, config keys, and plugin protocol versions
 
 ## Examples
 
@@ -396,7 +547,10 @@ const DefaultTimeout = 30 * time.Second
 // - Stability: stable
 // - Since: v1.0.0 (2023-01-10)
 type Config struct {
+    // Contract: inherit
     Host string
+
+    // Contract: inherit
     Port int
 }
 
@@ -407,7 +561,10 @@ type Config struct {
 // - Since: v1.5.0 (2024-03-01)
 // - Note: May add fields for advanced processing features
 type ProcessOptions struct {
+    // Contract: inherit
     Parallel  bool
+
+    // Contract: inherit
     BatchSize int
 }
 
@@ -419,6 +576,7 @@ type ProcessOptions struct {
 // - UseInstead: Config
 // - Note: Kept for compatibility, use Config for new code
 type LegacyFormat struct {
+    // Contract: inherit
     Server string
 }
 ```
@@ -450,6 +608,8 @@ func ProcessAsync(data []byte, opts ProcessOptions) <-chan Result {
 // Contract:
 // - Stability: deprecated
 // - Since: v1.0.0 (2023-01-10)
+// - Deprecated: v1.7.0 (2024-01-10)
+// - DeprecatedFrom: stable
 // - RemoveAfter: 2025-07-10
 // - RemoveVersion: v2.0.0
 // - UseInstead: ProcessAsync
@@ -468,6 +628,7 @@ func OldProcessor(data []byte) Result {
 // - Stability: stable
 // - Since: v1.0.0 (2023-01-10)
 type Reader interface {
+    // Contract: inherit
     Read() ([]byte, error)
 }
 
@@ -478,6 +639,7 @@ type Reader interface {
 // - Since: v1.5.0 (2024-03-01)
 // - Note: May add context.Context parameter in future
 type Processor interface {
+    // Contract: inherit
     Process(data []byte) error
 }
 ```
@@ -550,7 +712,10 @@ const DefaultRetryDelay = 5 * time.Second
 // - Since: v1.5.0 (2024-03-01)
 // - Note: May add exponential backoff options
 type RetryConfig struct {
+    // Contract: inherit
     MaxAttempts int
+
+    // Contract: inherit
     Delay       time.Duration
 }
 
@@ -595,6 +760,8 @@ const LegacyTimeout = 30
 // Contract:
 // - Stability: deprecated
 // - Since: v1.0.0 (2023-01-10)
+// - Deprecated: v1.7.0 (2024-01-10)
+// - DeprecatedFrom: stable
 // - RemoveAfter: 2025-07-10
 // - RemoveVersion: v2.0.0
 // - UseInstead: Connect
@@ -606,13 +773,13 @@ func OldConnect(addr string) error {
 // Internal - Not for external use
 // =================================
 
-// testHelper is exported for testing only.
+// TestHelper is exported for testing only.
 //
 // Contract:
 // - Stability: internal
 // - Since: v1.0.0 (2023-01-10)
 // - Note: Exported for cross-package testing, not part of public API
-func testHelper() {}
+func TestHelper() {}
 ```
 
 ## Best Practices
@@ -642,6 +809,7 @@ var ErrNotFound = errors.New("not found")
 // - Stability: stable
 // - Since: v1.0.0 (2023-01-10)
 type Validator interface {
+    // Contract: inherit
     Validate() error
 }
 
@@ -710,9 +878,12 @@ func ProcessData(data []byte) error {
         <pre><code class="language-go">// Contract:
 // - Stability: deprecated
 // - Since: v1.0.0 (2023-01-10)
-// - RemoveAfter: 2025-07-01  // 18 months from deprecation
+// - Deprecated: v1.7.0 (2024-01-01)
+// - DeprecatedFrom: stable
+// - RemoveAfter: 2025-07-01
 // - RemoveVersion: v2.0.0
 // - UseInstead: ProcessData
+// - Note: Can be removed 18 months after it was deprecated
 func Process(data []byte) error {
     return ProcessData(data)  // Delegate to new name
 }</code></pre>
@@ -786,9 +957,12 @@ func FetchData(ctx context.Context, url string) ([]byte, error) {
 // Contract:
 // - Stability: deprecated
 // - Since: v1.3.0 (2023-10-15)
-// - RemoveAfter: 2025-01-15  // 6 more months
+// - Deprecated: v1.6.0 (2024-07-15)
+// - DeprecatedFrom: provisional
+// - RemoveAfter: 2025-01-15
 // - RemoveVersion: v2.0.0
 // - UseInstead: FetchData
+// - Note: Can be removed 6 months after it was deprecated
 func FetchDataNoContext(url string) ([]byte, error) {
     return FetchData(context.Background(), url)
 }</code></pre>
@@ -801,7 +975,7 @@ func FetchDataNoContext(url string) ([]byte, error) {
 
 1. Start by marking new symbols as experimental or provisional.
 2. Promote to stable only when names and abstractions are trusted.
-3. Use deprecated with RemoveAfter and UseInstead for removals.
+3. Use deprecated with Deprecated, DeprecatedFrom, RemoveAfter and UseInstead for removals.
 4. Keep changelogs consistent with contract changes.
 
 ## Consequences

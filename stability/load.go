@@ -1,0 +1,232 @@
+package stability
+
+import (
+	"cmp"
+	"go/ast"
+	"go/build/constraint"
+	"go/parser"
+	"go/token"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/mikeschinkel/go-dt"
+	"golang.org/x/mod/modfile"
+)
+
+const goModFile = dt.RelFilepath("go.mod")
+
+// LoadArgs says what Load reads.
+type LoadArgs struct {
+	// Dir is the module's root, the directory that holds its go.mod.
+	Dir dt.DirPath
+}
+
+// Load reads every package in a module and the contracts on its exported
+// symbols. It parses source without building it, so it reads the files for
+// every operating system. It leaves out tests, nested modules, files marked
+// "//go:build ignore", and directories go itself ignores: vendor, testdata,
+// and names that start with "." or "_".
+func Load(args LoadArgs) (index *Index, err error) {
+	var files []dt.RelFilepath
+
+	l := loader{
+		dir:      args.Dir,
+		fset:     token.NewFileSet(),
+		index:    &Index{Version: IndexVersion, SpecVersion: SpecVersion, Packages: []Package{}},
+		packages: map[packageKey]*Package{},
+	}
+	l.index.Module, err = readModulePath(args.Dir)
+	if err != nil {
+		goto end
+	}
+	files, err = goFiles(args.Dir)
+	if err != nil {
+		goto end
+	}
+	for _, file := range files {
+		err = l.loadFile(file)
+		if err != nil {
+			goto end
+		}
+	}
+	l.finish()
+	index = l.index
+end:
+	if err != nil {
+		err = WithErr(err, ErrLoadIndex, "dir", args.Dir)
+	}
+	return index, err
+}
+
+func readModulePath(dir dt.DirPath) (module string, err error) {
+	var data []byte
+
+	data, err = dt.FilepathJoin(dir, goModFile).ReadFile()
+	if err != nil {
+		err = NewErr(ErrNoGoMod, err)
+		goto end
+	}
+	module = modfile.ModulePath(data)
+	if module == "" {
+		err = NewErr(ErrNoGoMod)
+	}
+end:
+	return module, err
+}
+
+// goFiles returns the module's Go source files, relative to its root and
+// slash-separated.
+func goFiles(dir dt.DirPath) (files []dt.RelFilepath, err error) {
+	var entry dt.DirEntry
+	var skip bool
+
+	for entry, err = range dir.Walk() {
+		if err != nil {
+			err = NewErr(dt.ErrFileSystem, "path", entry.Rel, err)
+			goto end
+		}
+		if entry.IsDir() {
+			skip, err = skipDir(dir, entry)
+			if err != nil {
+				goto end
+			}
+			if skip {
+				entry.SkipDir()
+			}
+			continue
+		}
+		if isSourceFile(path.Base(filepath.ToSlash(string(entry.Rel)))) {
+			files = append(files, dt.RelFilepath(filepath.ToSlash(string(entry.Rel))))
+		}
+	}
+end:
+	return files, err
+}
+
+func skipDir(root dt.DirPath, entry dt.DirEntry) (skip bool, err error) {
+	name := path.Base(filepath.ToSlash(string(entry.Rel)))
+	if name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+		skip = true
+		goto end
+	}
+	// A directory with its own go.mod is another module.
+	skip, err = dt.FilepathJoin3(root, entry.Rel, goModFile).Exists()
+end:
+	return skip, err
+}
+
+func isSourceFile(name string) bool {
+	return strings.HasSuffix(name, ".go") &&
+		!strings.HasSuffix(name, "_test.go") &&
+		!strings.HasPrefix(name, ".") &&
+		!strings.HasPrefix(name, "_")
+}
+
+type packageKey struct {
+	dir  string
+	name string
+}
+
+type loader struct {
+	dir      dt.DirPath
+	fset     *token.FileSet
+	index    *Index
+	packages map[packageKey]*Package
+}
+
+func (l *loader) loadFile(rel dt.RelFilepath) (err error) {
+	var src []byte
+	var file *ast.File
+	var fr *fileReader
+
+	src, err = dt.FilepathJoin(l.dir, rel).ReadFile()
+	if err != nil {
+		err = NewErr(dt.ErrFailedToReadFile, "file", rel, err)
+		goto end
+	}
+	file, err = parser.ParseFile(l.fset, string(rel), src, parser.ParseComments|parser.SkipObjectResolution)
+	if err != nil {
+		err = NewErr(ErrParseGoFile, err)
+		goto end
+	}
+	if isIgnored(file) {
+		goto end
+	}
+	fr = newFileReader(l.fset, file, rel)
+	fr.read()
+	l.addSymbols(file.Name.Name, rel, fr.symbols)
+	l.index.problems = append(l.index.problems, fr.problems...)
+end:
+	return err
+}
+
+// isIgnored reports whether the file is marked //go:build ignore.
+func isIgnored(file *ast.File) (ignored bool) {
+	for _, group := range file.Comments {
+		if group.Pos() > file.Package {
+			goto end
+		}
+		for _, c := range group.List {
+			if isIgnoreLine(c.Text) {
+				ignored = true
+				goto end
+			}
+		}
+	}
+end:
+	return ignored
+}
+
+func isIgnoreLine(text string) (ignored bool) {
+	var expr constraint.Expr
+	var tag *constraint.TagExpr
+	var ok bool
+	var err error
+
+	if !constraint.IsGoBuild(text) {
+		goto end
+	}
+	expr, err = constraint.Parse(text)
+	if err != nil {
+		// A bad build line is for go vet to report; read the file.
+		goto end
+	}
+	tag, ok = expr.(*constraint.TagExpr)
+	ignored = ok && tag.Tag == "ignore"
+end:
+	return ignored
+}
+
+func (l *loader) addSymbols(name string, rel dt.RelFilepath, symbols []Symbol) {
+	var key packageKey
+	var pkg *Package
+	var found bool
+
+	key = packageKey{dir: path.Dir(string(rel)), name: name}
+	pkg, found = l.packages[key]
+	if !found {
+		pkg = &Package{
+			ImportPath: path.Join(l.index.Module, key.dir),
+			Name:       name,
+			Dir:        dt.PathSegments(key.dir),
+			Symbols:    []Symbol{},
+		}
+		l.packages[key] = pkg
+	}
+	pkg.Symbols = append(pkg.Symbols, symbols...)
+}
+
+func (l *loader) finish() {
+	for _, pkg := range l.packages {
+		slices.SortStableFunc(pkg.Symbols, func(a, b Symbol) int {
+			return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
+		})
+		l.index.Packages = append(l.index.Packages, *pkg)
+	}
+	slices.SortFunc(l.index.Packages, func(a, b Package) int {
+		return cmp.Or(cmp.Compare(a.Dir, b.Dir), cmp.Compare(a.Name, b.Name))
+	})
+	sortProblems(l.index.problems)
+}

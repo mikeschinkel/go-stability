@@ -1,0 +1,91 @@
+package stability
+
+import (
+	"cmp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/mikeschinkel/go-dt"
+)
+
+// ProblemKind names one way a contract can break the spec.
+type ProblemKind string
+
+// Every kind of Problem.
+const (
+	// MalformedContract is a line the rigid block format does not allow.
+	MalformedContract ProblemKind = "malformed-contract"
+	// DuplicateContract is a second Contract: block in one doc comment.
+	DuplicateContract ProblemKind = "duplicate-contract"
+	// UnattachedContract is a block outside an exported symbol's doc comment.
+	UnattachedContract ProblemKind = "unattached-contract"
+	// MissingContract is a symbol that must have a contract and has none.
+	MissingContract ProblemKind = "missing-contract"
+	// NothingToInherit is Contract: inherit with no contract above it.
+	NothingToInherit ProblemKind = "nothing-to-inherit"
+	// UnknownField is a field the spec does not define.
+	UnknownField ProblemKind = "unknown-field"
+	// DuplicateField is a field given twice in one block.
+	DuplicateField ProblemKind = "duplicate-field"
+	// MissingField is a field the contract's level requires.
+	MissingField ProblemKind = "missing-field"
+	// FieldNotAllowed is a field the contract's level does not take.
+	FieldNotAllowed ProblemKind = "field-not-allowed"
+	// TrailingComment is a // comment after a field's value.
+	TrailingComment ProblemKind = "trailing-comment"
+	// UnknownLevel is a value that is not a level the field accepts.
+	UnknownLevel ProblemKind = "unknown-level"
+	// BadVersion is a version, or a version with its date, written wrongly.
+	BadVersion ProblemKind = "bad-version"
+	// BadDate is a date that is written wrongly or does not exist.
+	BadDate ProblemKind = "bad-date"
+	// WrongOrder is a release or date earlier than one it must follow.
+	WrongOrder ProblemKind = "wrong-order"
+	// NoticeTooShort is a RemoveAfter date inside the notice period.
+	NoticeTooShort ProblemKind = "notice-too-short"
+)
+
+// ProblemKinds returns every kind of problem.
+func ProblemKinds() []ProblemKind {
+	return []ProblemKind{
+		MalformedContract, DuplicateContract, UnattachedContract, MissingContract,
+		NothingToInherit, UnknownField, DuplicateField, MissingField,
+		FieldNotAllowed, TrailingComment, UnknownLevel, BadVersion, BadDate,
+		WrongOrder, NoticeTooShort,
+	}
+}
+
+// Problem is one broken rule and where it is.
+type Problem struct {
+	Kind    ProblemKind    `json:"kind"`
+	File    dt.RelFilepath `json:"file"`
+	Line    int            `json:"line"`
+	Symbol  string         `json:"symbol,omitempty"`
+	Message string         `json:"message"`
+}
+
+// String returns the problem as file:line: symbol: message (kind).
+func (p Problem) String() string {
+	var sb strings.Builder
+
+	sb.WriteString(string(p.File))
+	sb.WriteString(":")
+	sb.WriteString(strconv.Itoa(p.Line))
+	sb.WriteString(": ")
+	if p.Symbol != "" {
+		sb.WriteString(p.Symbol)
+		sb.WriteString(": ")
+	}
+	sb.WriteString(p.Message)
+	sb.WriteString(" (")
+	sb.WriteString(string(p.Kind))
+	sb.WriteString(")")
+	return sb.String()
+}
+
+func sortProblems(problems []Problem) {
+	slices.SortStableFunc(problems, func(a, b Problem) int {
+		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line))
+	})
+}

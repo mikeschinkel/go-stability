@@ -1,0 +1,4 @@
+github.com/mikeschinkel/go-dt v0.8.0 h1:4cWuZ84CI2Kl9/uaQmX8XGPRt1Fy7mAiwKzQ6dvw1nM=
+github.com/mikeschinkel/go-dt v0.8.0/go.mod h1:qyJVqkNO1uNSXs7S7X+ZaG8ErT5Hp33iuN0K8/rwjcU=
+golang.org/x/mod v0.44.0 h1:hg0fDBZ88WVX4qybWUskhnZCKlW/QT+FsC6RL0a8DhQ=
+golang.org/x/mod v0.44.0/go.mod h1:xvLutBHi5/CniiRvjdOQFmiqkA+6W75eqB/YrRpUnVo=

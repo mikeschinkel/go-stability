@@ -1,0 +1,347 @@
+// Package test holds the module's tests, which use only its exported API.
+package test
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mikeschinkel/go-dt"
+	"github.com/mikeschinkel/go-stability/stability"
+)
+
+// writeModule writes a module named example.com/m and returns its root. The
+// keys of files are slash-separated paths.
+func writeModule(t *testing.T, files map[string]string) dt.DirPath {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name, text string) {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		err := os.MkdirAll(filepath.Dir(path), 0o755)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = os.WriteFile(path, []byte(text), 0o644)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module example.com/m\n\ngo 1.27.0\n")
+	for name, text := range files {
+		write(name, text)
+	}
+	return dt.DirPath(dir)
+}
+
+func load(t *testing.T, files map[string]string) *stability.Index {
+	t.Helper()
+	index, err := stability.Load(stability.LoadArgs{Dir: writeModule(t, files)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return index
+}
+
+func check(t *testing.T, index *stability.Index, require ...string) []string {
+	t.Helper()
+	problems, err := index.Check(stability.CheckArgs{Require: require})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, p := range problems {
+		got = append(got, p.String())
+	}
+	return got
+}
+
+func assertLines(t *testing.T, got, want []string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("got:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}
+
+// contract is a function named F under a contract with these field lines. The
+// Contract: line is line 5 of the file and the first field is line 6.
+func contract(fields ...string) string {
+	var sb strings.Builder
+	sb.WriteString("package m\n\n// F does it.\n//\n// Contract:\n")
+	for _, f := range fields {
+		sb.WriteString("// - " + f + "\n")
+	}
+	sb.WriteString("func F() {}\n")
+	return sb.String()
+}
+
+func TestValidContracts(t *testing.T) {
+	deprecated := func(from, removeAfter string) []string {
+		return []string{
+			"Stability: deprecated",
+			"Since: v1.0.0 (2023-01-10)",
+			"Deprecated: v1.7.0 (2024-01-01)",
+			"DeprecatedFrom: " + from,
+			"RemoveAfter: " + removeAfter,
+			"UseInstead: G",
+		}
+	}
+	tests := []struct {
+		name   string
+		level  stability.Level
+		fields []string
+	}{
+		{"Stable", stability.Stable, []string{"Stability: stable", "Since: v1.0.0 (2023-01-10)"}},
+		{"Provisional", stability.Provisional, []string{"Stability: provisional", "Since: v1.0.0 (2023-01-10)"}},
+		{"Experimental", stability.Experimental, []string{"Stability: experimental", "Since: v0.1.0 (2023-01-10)"}},
+		{"Internal", stability.Internal, []string{"Stability: internal", "Since: v1.0.0 (2023-01-10)"}},
+		{"Obsolete", stability.Obsolete, []string{"Stability: obsolete", "Since: v1.0.0 (2023-01-10)", "UseInstead: G"}},
+		{"DeprecatedFromStable18Months", stability.Deprecated, deprecated("stable", "2025-07-01")},
+		{"DeprecatedFromObsolete18Months", stability.Deprecated, deprecated("obsolete", "2025-07-01")},
+		{"DeprecatedFromProvisional6Months", stability.Deprecated, deprecated("provisional", "2024-07-01")},
+		{"DeprecatedFromExperimentalSameDay", stability.Deprecated, deprecated("experimental", "2024-01-01")},
+		{"DeprecatedFromInternalSameDay", stability.Deprecated, deprecated("internal", "2024-01-01")},
+		{"RemoveVersion", stability.Deprecated, append(deprecated("stable", "2025-07-01"), "RemoveVersion: v2.0.0")},
+		{"NoteMayHoldSlashes", stability.Stable, []string{"Stability: stable", "Since: v1.0.0 (2023-01-10)", "Note: See https://example.com // and more"}},
+	}
+	seen := map[stability.Level]bool{}
+	for _, tt := range tests {
+		seen[tt.level] = true
+		t.Run(tt.name, func(t *testing.T) {
+			index := load(t, map[string]string{"m.go": contract(tt.fields...)})
+			assertLines(t, check(t, index, "./..."), []string{})
+			c := index.Packages[0].Symbols[0].Contract
+			if c == nil || c.Stability != tt.level {
+				t.Fatalf("contract = %+v, want level %s", c, tt.level)
+			}
+		})
+	}
+	for _, level := range stability.Levels() {
+		if !seen[level] {
+			t.Errorf("no test covers level %s", level)
+		}
+	}
+}
+
+func TestProblems(t *testing.T) {
+	const since = "Since: v1.0.0 (2023-01-10)"
+	tests := []struct {
+		name    string
+		kind    stability.ProblemKind
+		src     string
+		require string
+		want    []string
+	}{
+		{
+			name: "TextAfterContract", kind: stability.MalformedContract,
+			src:  "package m\n\n// Contract: do not call twice.\nfunc F() {}\n",
+			want: []string{`m.go:3: F: only "inherit" may follow Contract: on its line (malformed-contract)`},
+		},
+		{
+			name: "LowercaseContract", kind: stability.MalformedContract,
+			src:  "package m\n\n// contract:\n// - Stability: stable\n// - " + since + "\nfunc F() {}\n",
+			want: []string{`m.go:3: F: write the first line as "// Contract:" (malformed-contract)`},
+		},
+		{
+			name: "NoSpaceBeforeContract", kind: stability.MalformedContract,
+			src:  "package m\n\n//Contract:\n// - Stability: stable\n// - " + since + "\nfunc F() {}\n",
+			want: []string{`m.go:3: F: write the first line as "// Contract:" (malformed-contract)`},
+		},
+		{
+			name: "BlockComment", kind: stability.MalformedContract,
+			src:  "package m\n\n/*\nContract:\n- Stability: stable\n*/\nfunc F() {}\n",
+			want: []string{`m.go:3: F: write the contract in // comments, not /* */ (malformed-contract)`},
+		},
+		{
+			name: "LineThatIsNotAField", kind: stability.MalformedContract,
+			src:  "package m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\n// Stability can change.\nfunc F() {}\n",
+			want: []string{`m.go:6: F: expected "// - Field: value" or a blank // line to end the contract (malformed-contract)`},
+		},
+		{
+			name: "FieldWithNoValue", kind: stability.MalformedContract,
+			src:  contract("Stability: stable", "Since:"),
+			want: []string{`m.go:7: F: Since has no value (malformed-contract)`},
+		},
+		{
+			name: "FieldAfterBlankLine", kind: stability.MalformedContract,
+			src:  "package m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\n//\n// - Note: Lost\nfunc F() {}\n",
+			want: []string{`m.go:7: F: Note is outside the contract; fields must directly follow the // Contract: line (malformed-contract)`},
+		},
+		{
+			name: "TwoContracts", kind: stability.DuplicateContract,
+			src:  "package m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\n//\n// Contract:\nfunc F() {}\n",
+			want: []string{`m.go:7: F: a symbol can have only one contract (duplicate-contract)`},
+		},
+		{
+			name: "BlankLineBeforeDeclaration", kind: stability.UnattachedContract,
+			src:  "package m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\n\nfunc F() {}\n",
+			want: []string{`m.go:3: contract is not in the doc comment directly above an exported symbol (unattached-contract)`},
+		},
+		{
+			name: "UnexportedSymbol", kind: stability.UnattachedContract,
+			src:  "package m\n\n// Contract:\n// - Stability: internal\n// - " + since + "\nfunc f() {}\n",
+			want: []string{`m.go:3: contract is not in the doc comment directly above an exported symbol (unattached-contract)`},
+		},
+		{
+			name: "FieldOfContractedStruct", kind: stability.MissingContract,
+			src:  "package m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\ntype T struct {\n\tA int\n\tb int\n}\n",
+			want: []string{`m.go:7: T.A: needs its own contract or // Contract: inherit, because T has a contract (missing-contract)`},
+		},
+		{
+			name: "RequiredPackageReportsEachSymbolOnce", kind: stability.MissingContract, require: "./...",
+			src: "package m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\ntype T struct{ A int }\n\nfunc F() {}\n",
+			want: []string{
+				`m.go:6: T.A: needs its own contract or // Contract: inherit, because T has a contract (missing-contract)`,
+				`m.go:8: F: exported func has no contract (missing-contract)`,
+			},
+		},
+		{
+			name: "FunctionCannotInherit", kind: stability.NothingToInherit, require: "./...",
+			src:  "package m\n\n// Contract: inherit\nfunc F() {}\n",
+			want: []string{`m.go:3: F: nothing to inherit; only struct fields, interface methods and members of a const, var or type group can inherit (nothing-to-inherit)`},
+		},
+		{
+			name: "ParentHasNoContract", kind: stability.NothingToInherit,
+			src:  "package m\n\ntype T struct {\n\t// Contract: inherit\n\tA int\n}\n",
+			want: []string{`m.go:4: T.A: nothing to inherit; T has no contract (nothing-to-inherit)`},
+		},
+		{
+			name: "UnknownField", kind: stability.UnknownField,
+			src:  contract("Stability: stable", since, "Replacement: G"),
+			want: []string{`m.go:8: F: unknown field Replacement (unknown-field)`},
+		},
+		{
+			name: "FieldInWrongCase", kind: stability.UnknownField,
+			src:  contract("Stability: stable", since, "note: x"),
+			want: []string{`m.go:8: F: unknown field note; did you mean Note? (unknown-field)`},
+		},
+		{
+			name: "DuplicateField", kind: stability.DuplicateField,
+			src:  contract("Stability: stable", since, since),
+			want: []string{`m.go:8: F: Since is given twice (duplicate-field)`},
+		},
+		{
+			name: "EmptyContract", kind: stability.MissingField,
+			src: contract(),
+			want: []string{
+				`m.go:5: F: Stability is required (missing-field)`,
+				`m.go:5: F: Since is required (missing-field)`,
+			},
+		},
+		{
+			name: "DeprecatedNeedsFourMore", kind: stability.MissingField,
+			src: contract("Stability: deprecated", since),
+			want: []string{
+				`m.go:5: F: Deprecated is required for a deprecated symbol (missing-field)`,
+				`m.go:5: F: DeprecatedFrom is required for a deprecated symbol (missing-field)`,
+				`m.go:5: F: RemoveAfter is required for a deprecated symbol (missing-field)`,
+				`m.go:5: F: UseInstead is required for a deprecated symbol (missing-field)`,
+			},
+		},
+		{
+			name: "ObsoleteNeedsUseInstead", kind: stability.MissingField,
+			src:  contract("Stability: obsolete", since),
+			want: []string{`m.go:5: F: UseInstead is required for an obsolete symbol (missing-field)`},
+		},
+		{
+			name: "RemovalFieldsOnStable", kind: stability.FieldNotAllowed,
+			src: contract("Stability: stable", since, "RemoveAfter: 2030-01-01", "RemoveVersion: v2.0.0"),
+			want: []string{
+				`m.go:8: F: RemoveAfter is only for deprecated symbols, and this one is stable (field-not-allowed)`,
+				`m.go:9: F: RemoveVersion is only for deprecated symbols, and this one is stable (field-not-allowed)`,
+			},
+		},
+		{
+			name: "TrailingComment", kind: stability.TrailingComment,
+			src:  contract("Stability: stable // for now", since),
+			want: []string{`m.go:6: F: a // comment can't follow Stability's value; use a Note field (trailing-comment)`},
+		},
+		{
+			name: "UnknownLevel", kind: stability.UnknownLevel,
+			src:  contract("Stability: Stable", since),
+			want: []string{`m.go:6: F: unknown level "Stable" in Stability; use one of stable, provisional, experimental, obsolete, deprecated, internal (unknown-level)`},
+		},
+		{
+			name: "DeprecatedFromDeprecated", kind: stability.UnknownLevel,
+			src: contract("Stability: deprecated", since, "Deprecated: v1.7.0 (2024-01-01)", "DeprecatedFrom: deprecated",
+				"RemoveAfter: 2025-07-01", "UseInstead: G"),
+			want: []string{`m.go:9: F: DeprecatedFrom is the level before the symbol was deprecated, so it can't be deprecated (unknown-level)`},
+		},
+		{
+			name: "SinceWithoutDate", kind: stability.BadVersion,
+			src:  contract("Stability: stable", "Since: v1.0.0"),
+			want: []string{`m.go:7: F: Since "v1.0.0" must be written vX.Y.Z (YYYY-MM-DD) (bad-version)`},
+		},
+		{
+			name: "RemoveVersionIncomplete", kind: stability.BadVersion,
+			src: contract("Stability: deprecated", since, "Deprecated: v1.7.0 (2024-01-01)", "DeprecatedFrom: stable",
+				"RemoveAfter: 2025-07-01", "UseInstead: G", "RemoveVersion: v2"),
+			want: []string{`m.go:12: F: RemoveVersion "v2" must be written vX.Y.Z (bad-version)`},
+		},
+		{
+			name: "DateThatDoesNotExist", kind: stability.BadDate,
+			src:  contract("Stability: stable", "Since: v1.0.0 (2023-02-30)"),
+			want: []string{`m.go:7: F: Since "v1.0.0 (2023-02-30)" needs a real date written YYYY-MM-DD (bad-date)`},
+		},
+		{
+			name: "RemoveAfterNotADate", kind: stability.BadDate,
+			src: contract("Stability: deprecated", since, "Deprecated: v1.7.0 (2024-01-01)", "DeprecatedFrom: stable",
+				"RemoveAfter: July 2025", "UseInstead: G"),
+			want: []string{`m.go:10: F: RemoveAfter "July 2025" must be a real date written YYYY-MM-DD (bad-date)`},
+		},
+		{
+			name: "DeprecatedBeforeSince", kind: stability.WrongOrder,
+			src: contract("Stability: deprecated", since, "Deprecated: v0.9.0 (2022-01-01)", "DeprecatedFrom: experimental",
+				"RemoveAfter: 2025-07-01", "UseInstead: G"),
+			want: []string{`m.go:8: F: Deprecated v0.9.0 (2022-01-01) is earlier than Since v1.0.0 (2023-01-10) (wrong-order)`},
+		},
+		{
+			name: "RemovedBeforeDeprecated", kind: stability.WrongOrder,
+			src: contract("Stability: deprecated", since, "Deprecated: v1.7.0 (2024-01-01)", "DeprecatedFrom: stable",
+				"RemoveAfter: 2023-12-31", "UseInstead: G", "RemoveVersion: v1.7.0"),
+			want: []string{
+				`m.go:10: F: RemoveAfter 2023-12-31 is earlier than the Deprecated date 2024-01-01 (wrong-order)`,
+				`m.go:12: F: RemoveVersion v1.7.0 must be later than the Deprecated version v1.7.0 (wrong-order)`,
+			},
+		},
+		{
+			name: "StableNeeds18Months", kind: stability.NoticeTooShort,
+			src: contract("Stability: deprecated", since, "Deprecated: v1.7.0 (2024-01-01)", "DeprecatedFrom: stable",
+				"RemoveAfter: 2025-06-30", "UseInstead: G"),
+			want: []string{`m.go:10: F: RemoveAfter 2025-06-30 is too soon; a symbol deprecated from stable on 2024-01-01 must stay until 2025-07-01 (notice-too-short)`},
+		},
+		{
+			name: "ObsoleteNeeds18Months", kind: stability.NoticeTooShort,
+			src: contract("Stability: deprecated", since, "Deprecated: v1.7.0 (2024-01-01)", "DeprecatedFrom: obsolete",
+				"RemoveAfter: 2025-06-30", "UseInstead: G"),
+			want: []string{`m.go:10: F: RemoveAfter 2025-06-30 is too soon; a symbol deprecated from obsolete on 2024-01-01 must stay until 2025-07-01 (notice-too-short)`},
+		},
+		{
+			name: "ProvisionalNeeds6Months", kind: stability.NoticeTooShort,
+			src: contract("Stability: deprecated", since, "Deprecated: v1.7.0 (2024-08-31)", "DeprecatedFrom: provisional",
+				"RemoveAfter: 2025-02-27", "UseInstead: G"),
+			want: []string{`m.go:10: F: RemoveAfter 2025-02-27 is too soon; a symbol deprecated from provisional on 2024-08-31 must stay until 2025-02-28 (notice-too-short)`},
+		},
+	}
+	seen := map[stability.ProblemKind]bool{}
+	for _, tt := range tests {
+		seen[tt.kind] = true
+		t.Run(tt.name, func(t *testing.T) {
+			index := load(t, map[string]string{"m.go": tt.src})
+			var require []string
+			if tt.require != "" {
+				require = append(require, tt.require)
+			}
+			assertLines(t, check(t, index, require...), tt.want)
+			if !strings.Contains(strings.Join(tt.want, "\n"), "("+string(tt.kind)+")") {
+				t.Errorf("the case does not produce %s", tt.kind)
+			}
+		})
+	}
+	for _, kind := range stability.ProblemKinds() {
+		if !seen[kind] {
+			t.Errorf("no test covers problem %s", kind)
+		}
+	}
+}
