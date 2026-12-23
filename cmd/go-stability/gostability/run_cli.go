@@ -14,7 +14,7 @@ import (
 
 const (
 	appName    = "go-stability"
-	appDescr   = "Read and check the stability contracts in a Go module"
+	appDescr   = "Read and lint the stability contracts in a Go module"
 	configSlug = dt.PathSegment("go-stability")
 	configFile = dt.RelFilepath("config.json")
 )

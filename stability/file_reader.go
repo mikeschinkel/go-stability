@@ -17,9 +17,8 @@ type fileReader struct {
 	symbols  []Symbol
 	problems []Problem
 
-	spec          SpecVersion // Empty when the file's line is missing or wrong.
-	specFound     bool
-	firstContract int // Line of the first contract, or 0.
+	info       File
+	directives int // How many //stability: lines the file has.
 }
 
 // parent is what a member can inherit from: a type, a field that is itself a
@@ -31,11 +30,11 @@ type parent struct {
 }
 
 func newFileReader(fset *token.FileSet, file *ast.File, rel dt.RelFilepath) *fileReader {
-	return &fileReader{fset: fset, file: file, rel: rel, owned: map[*ast.CommentGroup]bool{}}
+	return &fileReader{fset: fset, file: file, rel: rel, info: File{Path: rel}, owned: map[*ast.CommentGroup]bool{}}
 }
 
 func (r *fileReader) read() {
-	r.readSpec()
+	r.readDirectives()
 	for _, decl := range r.file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
@@ -44,8 +43,8 @@ func (r *fileReader) read() {
 			r.readGenDecl(d)
 		}
 	}
-	r.checkSpec()
 	r.findUnattached()
+	r.checkDirectives()
 }
 
 func (r *fileReader) readFunc(d *ast.FuncDecl) {
@@ -239,9 +238,6 @@ func (r *fileReader) addSymbol(sym Symbol, node ast.Node, doc *ast.CommentGroup,
 		})
 		sym.reported = true
 	}
-	if sym.Contract != nil {
-		sym.Spec = r.spec
-	}
 	r.symbols = append(r.symbols, sym)
 	return &parent{name: sym.Name, contract: sym.Contract, declared: declared}
 }
@@ -269,9 +265,7 @@ func (r *fileReader) attach(sym *Symbol, doc *ast.CommentGroup, p *parent) (decl
 		goto end
 	}
 	declared = true
-	if r.firstContract == 0 || b.line < r.firstContract {
-		r.firstContract = b.line
-	}
+	r.noteContract(b.line)
 	switch {
 	case b.inherit:
 		more = inherit(sym, b, p)
@@ -323,6 +317,7 @@ func (r *fileReader) checkUnattached(c *ast.Comment) {
 	if !blockStartRegex.MatchString(text) && !inheritRegex.MatchString(text) {
 		goto end
 	}
+	r.noteContract(lineOf(r.fset, c.Pos()))
 	r.add(Problem{
 		Kind:    UnattachedContract,
 		Line:    lineOf(r.fset, c.Pos()),
@@ -330,6 +325,13 @@ func (r *fileReader) checkUnattached(c *ast.Comment) {
 	})
 end:
 	return
+}
+
+// noteContract records the line of the file's first contract, valid or not.
+func (r *fileReader) noteContract(line int) {
+	if r.info.contractLine == 0 || line < r.info.contractLine {
+		r.info.contractLine = line
+	}
 }
 
 func (r *fileReader) add(p Problem) {

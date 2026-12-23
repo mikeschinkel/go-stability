@@ -4,6 +4,7 @@ package test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -44,9 +45,9 @@ func load(t *testing.T, files map[string]string) *stability.Index {
 	return index
 }
 
-func check(t *testing.T, index *stability.Index, require ...string) []string {
+func lint(t *testing.T, index *stability.Index, require ...string) []string {
 	t.Helper()
-	problems, err := index.Check(stability.CheckArgs{Require: require})
+	problems, err := index.Lint(stability.LintArgs{Require: require})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestValidContracts(t *testing.T) {
 		seen[tt.level] = true
 		t.Run(tt.name, func(t *testing.T) {
 			index := load(t, map[string]string{"m.go": contract(tt.fields...)})
-			assertLines(t, check(t, index, "./..."), []string{})
+			assertLines(t, lint(t, index, "./..."), []string{})
 			c := index.Packages[0].Symbols[0].Contract
 			if c == nil || c.Stability != tt.level {
 				t.Fatalf("contract = %+v, want level %s", c, tt.level)
@@ -175,8 +176,11 @@ func TestProblems(t *testing.T) {
 		},
 		{
 			name: "BlankLineBeforeDeclaration", kind: stability.UnattachedContract,
-			src:  "//stability:spec v0.1\n\npackage m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\n\nfunc F() {}\n",
-			want: []string{`m.go:5: contract is not in the doc comment directly above an exported symbol (unattached-contract)`},
+			src: "//stability:spec v0.1\n\npackage m\n\n// Contract:\n// - Stability: stable\n// - " + since + "\n\nfunc F() {}\n",
+			want: []string{
+				`m.go:5: contract is not in the doc comment directly above an exported symbol (unattached-contract)`,
+				`m.go:9: F: exported func has no contract (missing-contract)`,
+			},
 		},
 		{
 			name: "UnexportedSymbol", kind: stability.UnattachedContract,
@@ -203,8 +207,11 @@ func TestProblems(t *testing.T) {
 		},
 		{
 			name: "ParentHasNoContract", kind: stability.NothingToInherit,
-			src:  "//stability:spec v0.1\n\npackage m\n\ntype T struct {\n\t// Contract: inherit\n\tA int\n}\n",
-			want: []string{`m.go:6: T.A: nothing to inherit; T has no contract (nothing-to-inherit)`},
+			src: "//stability:spec v0.1\n\npackage m\n\ntype T struct {\n\t// Contract: inherit\n\tA int\n}\n",
+			want: []string{
+				`m.go:5: T: exported type has no contract (missing-contract)`,
+				`m.go:6: T.A: nothing to inherit; T has no contract (nothing-to-inherit)`,
+			},
 		},
 		{
 			name: "UnknownField", kind: stability.UnknownField,
@@ -325,7 +332,7 @@ func TestProblems(t *testing.T) {
 		},
 		{
 			name: "NoSpecVersion", kind: stability.MissingSpecVersion,
-			src:  "package m\n\nfunc G() {}\n\n" + block + "func F() {}\n",
+			src:  "package m\n\nvar g int\n\n" + block + "func F() {}\n",
 			want: []string{`m.go:5: a file with a contract needs a //stability:spec v0.1 line above its package line (missing-spec-version)`},
 		},
 		{
@@ -344,19 +351,39 @@ func TestProblems(t *testing.T) {
 			want: []string{`m.go:1: unknown spec version ""; this tool reads v0.1 (bad-spec-version)`},
 		},
 		{
-			name: "SpecLineWithSpace", kind: stability.BadSpecVersion,
+			name: "SpecLineWithSpace", kind: stability.BadDirective,
 			src:  "// stability:spec v0.1\n\npackage m\n\n" + block + "func F() {}\n",
-			want: []string{`m.go:1: write the line as //stability:spec v0.1, with no space after // (bad-spec-version)`},
+			want: []string{`m.go:1: write the line as //stability:spec, with no space after // (bad-directive)`},
 		},
 		{
-			name: "SpecLineBelowPackage", kind: stability.BadSpecVersion,
+			name: "SpecLineBelowPackage", kind: stability.BadDirective,
 			src:  "package m\n\n//stability:spec v0.1\n\n" + block + "func F() {}\n",
-			want: []string{`m.go:3: //stability:spec must be above the package line (bad-spec-version)`},
+			want: []string{`m.go:3: //stability:spec must be above the package line (bad-directive)`},
 		},
 		{
-			name: "TwoSpecLines", kind: stability.BadSpecVersion,
+			name: "TwoSpecLines", kind: stability.BadDirective,
 			src:  "//stability:spec v0.1\n//stability:spec v0.1\n\npackage m\n\n" + block + "func F() {}\n",
-			want: []string{`m.go:2: a file can state only one spec version (bad-spec-version)`},
+			want: []string{`m.go:2: a file can have only one //stability: line (bad-directive)`},
+		},
+		{
+			name: "UnknownDirective", kind: stability.BadDirective,
+			src:  "//stability:n/a\n\npackage m\n",
+			want: []string{`m.go:1: unknown directive //stability:n/a; use //stability:spec or //stability:none (bad-directive)`},
+		},
+		{
+			name: "NoneAndSpec", kind: stability.BadDirective,
+			src:  "//stability:none\n//stability:spec v0.1\n\npackage m\n",
+			want: []string{`m.go:2: a file can have only one //stability: line (bad-directive)`},
+		},
+		{
+			name: "NoneWithContract", kind: stability.UnexpectedContract,
+			src:  "//stability:none\n\npackage m\n\n" + block + "func F() {}\n",
+			want: []string{`m.go:5: the file is marked //stability:none, so it can't have a contract (unexpected-contract)`},
+		},
+		{
+			name: "FileWithoutContracts", kind: stability.UncontractedFile,
+			src:  "package m\n\nfunc F() {}\n\nfunc G() {}\n",
+			want: []string{`m.go:3: file exports 2 symbols and has no contracts; add them, or put //stability:none above its package line (uncontracted-file)`},
 		},
 	}
 	seen := map[stability.ProblemKind]bool{}
@@ -368,7 +395,7 @@ func TestProblems(t *testing.T) {
 			if tt.require != "" {
 				require = append(require, tt.require)
 			}
-			assertLines(t, check(t, index, require...), tt.want)
+			assertLines(t, lint(t, index, require...), tt.want)
 			if !strings.Contains(strings.Join(tt.want, "\n"), "("+string(tt.kind)+")") {
 				t.Errorf("the case does not produce %s", tt.kind)
 			}
@@ -381,16 +408,60 @@ func TestProblems(t *testing.T) {
 	}
 }
 
-func TestSpecFileCounts(t *testing.T) {
-	file := func(name string) string {
-		return "//stability:spec v0.1\n\npackage m\n\n" + block + "func " + name + "() {}\n\n" + block + "func " + name + "2() {}\n"
-	}
+func TestNoneNeedsNoContracts(t *testing.T) {
 	index := load(t, map[string]string{
-		"a.go": file("A"), "b.go": file("B"), "c.go": "package m\n\nfunc C() {}\n",
+		"a.go": "//stability:none generated code\n\npackage m\n\nfunc A() {}\n",
+		"b.go": "package m\n\nvar unexported int\n",
 	})
-	assertLines(t, check(t, index), []string{})
-	got := index.SpecFileCounts()
-	if len(got) != 1 || got[stability.SpecV0_1] != 2 {
-		t.Errorf("counts = %v, want 2 files on %s", got, stability.SpecV0_1)
+	assertLines(t, lint(t, index), []string{})
+	file := index.Packages[0].Files[0]
+	if !file.NoContracts || file.Reason != "generated code" {
+		t.Errorf("file = %+v, want it marked with its reason", file)
+	}
+}
+
+func TestSupportedSpecVersions(t *testing.T) {
+	tests := []struct {
+		name            string
+		published, want []stability.SpecVersion
+	}{
+		{"None", nil, nil},
+		{"FewerThanThree", []stability.SpecVersion{"v0.1", "v0.2"}, []stability.SpecVersion{"v0.1", "v0.2"}},
+		{"DropsTheOldest", []stability.SpecVersion{"v0.1", "v0.2", "v0.3", "v0.4"}, []stability.SpecVersion{"v0.2", "v0.3", "v0.4"}},
+		{"FirstMajor", []stability.SpecVersion{"v0.7", "v0.8", "v0.9", "v1.0"}, []stability.SpecVersion{"v0.8", "v0.9", "v1.0"}},
+		{"MinorsShareAMajor", []stability.SpecVersion{"v0.9", "v1.0", "v1.1", "v2.0", "v3.0", "v3.1"}, []stability.SpecVersion{"v1.0", "v1.1", "v2.0", "v3.0", "v3.1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := stability.SupportedSpecVersions(tt.published)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStatus(t *testing.T) {
+	index := load(t, map[string]string{
+		"a.go":            contract("Stability: stable", "Since: v1.0.0 (2023-01-10)") + "\nfunc A() {}\n",
+		"b.go":            "//stability:none\n\npackage m\n\nfunc B() {}\n",
+		"c.go":            "package m\n\nfunc C() {}\n",
+		"d.go":            "package m\n",
+		"internal/x/x.go": "package x\n\nfunc X() {}\n",
+	})
+	got, err := index.Status(stability.StatusArgs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := stability.Status{
+		Files: stability.FileStatus{
+			Total: 3, SpecVersions: map[stability.SpecVersion]int{stability.SpecV0_1: 1}, NoContracts: 1, Undecided: 1,
+		},
+		Symbols: stability.SymbolStatus{
+			Total: 4, Levels: map[stability.Level]int{stability.Stable: 1}, NoContracts: 1, Missing: 2,
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

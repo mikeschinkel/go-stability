@@ -6,12 +6,18 @@ import (
 	"strings"
 )
 
-// match returns the packages any of the patterns choose, each once.
+const allPackages = "./..."
+
+// match returns the packages any of the patterns choose, each once. With no
+// patterns it returns every importable package, if there are any.
 func (x *Index) match(patterns []string) (packages []Package, err error) {
 	var chosen []bool
 	var found bool
 
 	chosen = make([]bool, len(x.Packages))
+	if len(patterns) == 0 {
+		x.choose(allPackages, chosen)
+	}
 	for _, pattern := range patterns {
 		found = x.choose(pattern, chosen)
 		if !found {

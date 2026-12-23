@@ -156,7 +156,7 @@ func (l *loader) loadFile(rel dt.RelFilepath) (err error) {
 	}
 	fr = newFileReader(l.fset, file, rel)
 	fr.read()
-	l.addSymbols(file.Name.Name, rel, fr.symbols)
+	l.addFile(file.Name.Name, fr)
 	l.index.problems = append(l.index.problems, fr.problems...)
 end:
 	return err
@@ -199,23 +199,25 @@ end:
 	return ignored
 }
 
-func (l *loader) addSymbols(name string, rel dt.RelFilepath, symbols []Symbol) {
+func (l *loader) addFile(name string, fr *fileReader) {
 	var key packageKey
 	var pkg *Package
 	var found bool
 
-	key = packageKey{dir: path.Dir(string(rel)), name: name}
+	key = packageKey{dir: path.Dir(string(fr.rel)), name: name}
 	pkg, found = l.packages[key]
 	if !found {
 		pkg = &Package{
 			ImportPath: path.Join(l.index.Module, key.dir),
 			Name:       name,
 			Dir:        dt.PathSegments(key.dir),
+			Files:      []File{},
 			Symbols:    []Symbol{},
 		}
 		l.packages[key] = pkg
 	}
-	pkg.Symbols = append(pkg.Symbols, symbols...)
+	pkg.Files = append(pkg.Files, fr.info)
+	pkg.Symbols = append(pkg.Symbols, fr.symbols...)
 }
 
 func (l *loader) finish() {

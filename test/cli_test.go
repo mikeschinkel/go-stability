@@ -10,6 +10,7 @@ import (
 	"github.com/mikeschinkel/go-cliutil/cliutiltest"
 	"github.com/mikeschinkel/go-dt"
 	"github.com/mikeschinkel/go-stability/cmd/go-stability/gostability"
+	"github.com/mikeschinkel/go-stability/stability"
 )
 
 func TestMain(m *testing.M) {
@@ -30,13 +31,13 @@ func run(t *testing.T, dir dt.DirPath, words ...string) cliutiltest.Result {
 	})
 }
 
-func TestCheckCommand(t *testing.T) {
+func TestLintCommand(t *testing.T) {
 	const plain = "package m\n\nfunc F() {}\n"
 	good := writeModule(t, map[string]string{"m.go": "//stability:spec v0.1\n\npackage m\n\n" + block + "func F() {}\n"})
 	bad := writeModule(t, map[string]string{"m.go": contract("Stability: solid")})
 	bare := writeModule(t, map[string]string{"m.go": plain})
-	configured := writeModule(t, map[string]string{"m.go": plain, ".go-stability/config.json": `{"require": ["./..."]}`})
-	missing := "/m.go:3: F: exported func has no contract (missing-contract)\n"
+	configured := writeModule(t, map[string]string{"m.go": plain, "sub/s.go": "package sub\n\n" + "var s int\n", ".go-stability/config.json": `{"require": ["./sub"]}`})
+	missing := "/m.go:3: file exports 1 symbol and has no contracts"
 	tests := []struct {
 		name   string
 		dir    dt.DirPath
@@ -44,13 +45,14 @@ func TestCheckCommand(t *testing.T) {
 		exit   int
 		stdout string
 	}{
-		{"Good", good, []string{"check", "--require", "./..."}, 0, "ok: 1 of 1 exported symbols have a contract\nfiles on spec v0.1: 1\n"},
-		{"BadPrintsFileAndLine", bad, []string{"check"}, cliutil.ExitKnownRuntimeError, "/m.go:7: F: Since is required (missing-field)\n"},
-		{"BadPrintsWhenQuiet", bad, []string{"check", "--quiet"}, cliutil.ExitKnownRuntimeError, "/m.go:7: F: Since is required (missing-field)\n"},
-		{"ContractsAreOptional", bare, []string{"check"}, 0, "ok: 0 of 1 exported symbols have a contract\n"},
-		{"RequireFlag", bare, []string{"check", "--require", "./..."}, cliutil.ExitKnownRuntimeError, missing},
-		{"RequireInConfig", configured, []string{"check"}, cliutil.ExitKnownRuntimeError, missing},
-		{"RequireMatchesNothing", bare, []string{"check", "--require", "./nope"}, cliutil.ExitKnownRuntimeError, ""},
+		{"Good", good, []string{"lint", "--require", "./..."}, 0, "ok: no contract problems\n"},
+		{"BadPrintsFileAndLine", bad, []string{"lint"}, cliutil.ExitKnownRuntimeError, "/m.go:7: F: Since is required (missing-field)\n"},
+		{"BadPrintsWhenQuiet", bad, []string{"lint", "--quiet"}, cliutil.ExitKnownRuntimeError, "/m.go:7: F: Since is required (missing-field)\n"},
+		{"ContractsAreRequired", bare, []string{"lint"}, cliutil.ExitKnownRuntimeError, missing},
+		{"RequireFlag", bare, []string{"lint", "--require", "./..."}, cliutil.ExitKnownRuntimeError, missing},
+		{"ConfigNarrows", configured, []string{"lint"}, 0, "ok: no contract problems\n"},
+		{"FlagReplacesConfig", configured, []string{"lint", "--require", "./..."}, cliutil.ExitKnownRuntimeError, missing},
+		{"RequireMatchesNothing", bare, []string{"lint", "--require", "./nope"}, cliutil.ExitKnownRuntimeError, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,13 +77,18 @@ func TestIndexCommand(t *testing.T) {
       "import_path": "example.com/m",
       "name": "m",
       "dir": ".",
+      "files": [
+        {
+          "path": "m.go",
+          "spec_version": "v0.1"
+        }
+      ],
       "symbols": [
         {
           "name": "F",
           "kind": "func",
           "file": "m.go",
           "line": 8,
-          "spec": "v0.1",
           "contract": {
             "stability": "experimental",
             "since": {
@@ -113,17 +120,65 @@ func TestIndexWarnsAboutProblems(t *testing.T) {
 	}
 }
 
+func TestLintJSON(t *testing.T) {
+	good := writeModule(t, map[string]string{"m.go": "//stability:spec v0.1\n\npackage m\n\n" + block + "func F() {}\n"})
+	got := run(t, good, "lint", "--json")
+	if got.ExitCode != 0 || got.Stdout != "[]\n" {
+		t.Errorf("exit %d, stdout = %q, want an empty array", got.ExitCode, got.Stdout)
+	}
+	got = run(t, writeModule(t, map[string]string{"m.go": "package m\n\nfunc F() {}\n"}), "lint", "--json")
+	var problems []stability.Problem
+	err := json.Unmarshal([]byte(got.Stdout), &problems)
+	if err != nil {
+		t.Fatalf("%v in %q", err, got.Stdout)
+	}
+	if got.ExitCode != cliutil.ExitKnownRuntimeError || len(problems) != 1 || problems[0].Kind != stability.UncontractedFile {
+		t.Errorf("exit %d, problems = %+v", got.ExitCode, problems)
+	}
+}
+
+func TestStatusCommand(t *testing.T) {
+	dir := writeModule(t, map[string]string{
+		"a.go": contract("Stability: stable", "Since: v1.0.0 (2023-01-10)"),
+		"b.go": "package m\n\nfunc B() {}\n",
+	})
+	want := `Files that export symbols: 2
+  spec v0.1          1
+  //stability:none   0
+  undecided          1
+Exported symbols: 2
+  stable             1
+  provisional        0
+  experimental       0
+  obsolete           0
+  deprecated         0
+  internal           0
+  //stability:none   0
+  no contract        1
+`
+	got := run(t, dir, "status")
+	if got.ExitCode != 0 || got.Stdout != want {
+		t.Errorf("exit %d, stdout:\n%s", got.ExitCode, got.Stdout)
+	}
+	got = run(t, dir, "status", "--json")
+	var status stability.Status
+	err := json.Unmarshal([]byte(got.Stdout), &status)
+	if err != nil || got.ExitCode != 0 || status.Files.Total != 2 {
+		t.Errorf("exit %d, err %v, stdout:\n%s", got.ExitCode, err, got.Stdout)
+	}
+}
+
 func TestHelpCommand(t *testing.T) {
-	for _, words := range [][]string{{"help"}, {"help", "check"}} {
+	for _, words := range [][]string{{"help"}, {"help", "lint"}} {
 		got := run(t, writeModule(t, nil), words...)
-		if got.ExitCode != 0 || !strings.Contains(got.Stdout, "check") {
+		if got.ExitCode != 0 || !strings.Contains(got.Stdout, "lint") {
 			t.Errorf("%v: exit %d, stdout = %q", words, got.ExitCode, got.Stdout)
 		}
 	}
 }
 
 func TestInvalidConfig(t *testing.T) {
-	got := run(t, writeModule(t, map[string]string{".go-stability/config.json": `{"require": [""]}`}), "check")
+	got := run(t, writeModule(t, map[string]string{".go-stability/config.json": `{"require": [""]}`}), "lint")
 	if got.ExitCode != cliutil.ExitConfigLoadError {
 		t.Errorf("exit = %d, want %d; err: %v", got.ExitCode, cliutil.ExitConfigLoadError, got.Err)
 	}

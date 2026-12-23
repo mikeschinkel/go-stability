@@ -11,10 +11,11 @@ import (
 var _ cliutil.Config = (*Config)(nil)
 
 // Config is .go-stability/config.json in the module's root. There is no
-// per-user config, so a check gives the same answer on every computer.
+// per-user config, so lint gives the same answer on every computer.
 type Config struct {
 	// Require lists the package patterns whose every exported symbol must have
-	// a contract. The --require flag replaces it.
+	// a contract. When it is empty, every importable package must have them.
+	// The --require flag replaces it.
 	Require []string `json:"require"`
 }
 
@@ -24,7 +25,7 @@ func (*Config) Config() {}
 // RootConfig marks Config as a cfgstore.RootConfig.
 func (*Config) RootConfig() {}
 
-// ApplyDefaults requires no contracts.
+// ApplyDefaults sets no patterns, which requires contracts everywhere.
 func (c *Config) ApplyDefaults(cfgstore.DefaultsArgs) error {
 	c.Require = []string{}
 	return nil

@@ -1,8 +1,6 @@
 package stability
 
 import (
-	"go/ast"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -14,82 +12,50 @@ type SpecVersion string
 // SpecV0_1 is the first version of the spec.
 const SpecV0_1 SpecVersion = "v0.1"
 
+// specWindow is how many of the spec's latest major versions the tool reads.
+const specWindow = 3
+
+// publishedSpecs is every version of the spec there has been, oldest first.
+var publishedSpecs = []SpecVersion{SpecV0_1}
+
 // SpecVersions returns every spec version this package can read, oldest first.
 func SpecVersions() []SpecVersion {
-	return []SpecVersion{SpecV0_1}
+	return SupportedSpecVersions(publishedSpecs)
 }
 
-var (
-	specRegex     = regexp.MustCompile(`^//stability:spec(\s+(.*))?$`)
-	nearSpecRegex = regexp.MustCompile(`(?i)^//\s*stability\s*:\s*spec\b`)
-)
+// SupportedSpecVersions returns those of the published versions, given oldest
+// first, that belong to the latest major version or the two before it. Before
+// v1.0 every minor version counts as a major one.
+func SupportedSpecVersions(published []SpecVersion) (supported []SpecVersion) {
+	var majors []string
+	var major string
 
-// readSpec reads the file's //stability:spec line, which says which version of
-// the spec every contract in the file follows.
-func (r *fileReader) readSpec() {
-	var count int
-
-	for _, group := range r.file.Comments {
-		for _, c := range group.List {
-			if !nearSpecRegex.MatchString(c.Text) {
-				continue
-			}
-			count++
-			r.readSpecLine(c, count)
+	for i := len(published) - 1; i >= 0; i-- {
+		major = published[i].major()
+		if !slices.Contains(majors, major) {
+			majors = append(majors, major)
 		}
+		if len(majors) > specWindow {
+			break
+		}
+		supported = append(supported, published[i])
 	}
-	r.specFound = count > 0
+	slices.Reverse(supported)
+	return supported
 }
 
-func (r *fileReader) readSpecLine(c *ast.Comment, count int) {
-	var m []string
-	var version SpecVersion
-
-	line := lineOf(r.fset, c.Pos())
-	m = specRegex.FindStringSubmatch(strings.TrimRight(c.Text, " \t\r"))
-	switch {
-	case m == nil:
-		r.addSpecProblem(line, "write the line as //stability:spec "+string(newestSpec())+", with no space after //")
-		goto end
-	case count > 1:
-		r.addSpecProblem(line, "a file can state only one spec version")
-		goto end
-	case c.Pos() > r.file.Package:
-		r.addSpecProblem(line, "//stability:spec must be above the package line")
-		goto end
+// major returns the part of the version that changes when the spec breaks
+// compatibility: "v0.1" for v0.1, and "v1" for v1.1.
+func (v SpecVersion) major() (major string) {
+	major, _, _ = strings.Cut(string(v), ".")
+	if major == "v0" {
+		major = string(v)
 	}
-	version = SpecVersion(strings.TrimSpace(m[2]))
-	if !slices.Contains(SpecVersions(), version) {
-		r.addSpecProblem(line, "unknown spec version "+quote(string(version))+"; this tool reads "+specNames())
-		goto end
-	}
-	r.spec = version
-end:
-	return
-}
-
-// checkSpec reports a file that has a contract and no spec version, at its
-// first contract.
-func (r *fileReader) checkSpec() {
-	if r.firstContract == 0 || r.specFound {
-		goto end
-	}
-	r.add(Problem{
-		Kind:    MissingSpecVersion,
-		Line:    r.firstContract,
-		Message: "a file with a contract needs a //stability:spec " + string(newestSpec()) + " line above its package line",
-	})
-end:
-	return
-}
-
-func (r *fileReader) addSpecProblem(line int, message string) {
-	r.add(Problem{Kind: BadSpecVersion, Line: line, Message: message})
+	return major
 }
 
 func newestSpec() SpecVersion {
-	versions := SpecVersions()
-	return versions[len(versions)-1]
+	return publishedSpecs[len(publishedSpecs)-1]
 }
 
 func specNames() string {

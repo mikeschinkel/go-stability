@@ -1,4 +1,4 @@
-// Command go-stability reads and checks the stability contracts in a Go module.
+// Command go-stability reads and lints the stability contracts in a Go module.
 package main
 
 import (

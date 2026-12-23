@@ -46,9 +46,16 @@ const (
 	NoticeTooShort ProblemKind = "notice-too-short"
 	// MissingSpecVersion is a file with a contract and no //stability:spec line.
 	MissingSpecVersion ProblemKind = "missing-spec-version"
-	// BadSpecVersion is a //stability:spec line that is written wrongly, is
-	// in the wrong place, or names a version this package can't read.
+	// BadSpecVersion is a spec version this package can't read.
 	BadSpecVersion ProblemKind = "bad-spec-version"
+	// BadDirective is a //stability: line that is written wrongly, repeated or
+	// in the wrong place.
+	BadDirective ProblemKind = "bad-directive"
+	// UncontractedFile is a file that exports symbols, has no contracts, and
+	// isn't marked //stability:none.
+	UncontractedFile ProblemKind = "uncontracted-file"
+	// UnexpectedContract is a contract in a file marked //stability:none.
+	UnexpectedContract ProblemKind = "unexpected-contract"
 )
 
 // ProblemKinds returns every kind of problem.
@@ -58,6 +65,7 @@ func ProblemKinds() []ProblemKind {
 		NothingToInherit, UnknownField, DuplicateField, MissingField,
 		FieldNotAllowed, TrailingComment, UnknownLevel, BadVersion, BadDate,
 		WrongOrder, NoticeTooShort, MissingSpecVersion, BadSpecVersion,
+		BadDirective, UncontractedFile, UnexpectedContract,
 	}
 }
 

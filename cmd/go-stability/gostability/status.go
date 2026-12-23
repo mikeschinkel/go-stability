@@ -1,0 +1,61 @@
+package gostability
+
+import (
+	"github.com/mikeschinkel/go-cliutil"
+	"github.com/mikeschinkel/go-dt"
+	"github.com/mikeschinkel/go-stability/stability"
+)
+
+// StatusArgs is what Status needs.
+type StatusArgs struct {
+	Dir     dt.DirPath
+	Require []string
+	JSON    bool
+	Writer  cliutil.Writer
+}
+
+// Status prints how far a module has got with its contracts. Problems with
+// the contracts don't make it fail; that is what Lint is for.
+func Status(args StatusArgs) (err error) {
+	var index *stability.Index
+	var status stability.Status
+
+	index, err = stability.Load(stability.LoadArgs{Dir: args.Dir})
+	if err != nil {
+		goto end
+	}
+	status, err = index.Status(stability.StatusArgs{Require: args.Require})
+	if err != nil {
+		goto end
+	}
+	if args.JSON {
+		err = writeJSON(args.Writer.Writer(), status)
+		goto end
+	}
+	printFileStatus(args.Writer, status.Files)
+	printSymbolStatus(args.Writer, status.Symbols)
+end:
+	return err
+}
+
+func printFileStatus(w cliutil.Writer, files stability.FileStatus) {
+	w.Printf("Files that export symbols: %d\n", files.Total)
+	for _, version := range stability.SpecVersions() {
+		printCount(w, "spec "+string(version), files.SpecVersions[version])
+	}
+	printCount(w, "//stability:none", files.NoContracts)
+	printCount(w, "undecided", files.Undecided)
+}
+
+func printSymbolStatus(w cliutil.Writer, symbols stability.SymbolStatus) {
+	w.Printf("Exported symbols: %d\n", symbols.Total)
+	for _, level := range stability.Levels() {
+		printCount(w, string(level), symbols.Levels[level])
+	}
+	printCount(w, "//stability:none", symbols.NoContracts)
+	printCount(w, "no contract", symbols.Missing)
+}
+
+func printCount(w cliutil.Writer, name string, count int) {
+	w.Printf("  %-18s %d\n", name, count)
+}

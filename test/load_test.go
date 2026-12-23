@@ -89,7 +89,7 @@ func TestInherit(t *testing.T) {
 	Do()
 }
 `})
-	assertLines(t, check(t, index, "./..."), []string{})
+	assertLines(t, lint(t, index, "./..."), []string{})
 	want := map[string]stability.Level{
 		"T.A": stability.Experimental, "T.B.C": stability.Internal, "X": stability.Experimental,
 		"Y": stability.Experimental, "I.Do": stability.Experimental,
@@ -149,13 +149,15 @@ func TestRequirePatterns(t *testing.T) {
 		"m.go": src("m"), "a/a.go": src("a"), "a/b/b.go": src("b"), "ab/ab.go": src("ab"),
 		"internal/x/x.go": src("x"), "cmd/tool/main.go": src("main"),
 	})
-	line := func(file string) string { return file + ":3: F: exported func has no contract (missing-contract)" }
+	line := func(file string) string {
+		return file + ":3: file exports 1 symbol and has no contracts; add them, or put //stability:none above its package line (uncontracted-file)"
+	}
 	tests := []struct {
 		name     string
 		patterns []string
 		want     []string
 	}{
-		{"None", nil, []string{}},
+		{"NoneMeansAllImportable", nil, []string{line("a/a.go"), line("a/b/b.go"), line("ab/ab.go"), line("m.go")}},
 		{"Root", []string{"."}, []string{line("m.go")}},
 		{"AllImportable", []string{"./..."}, []string{line("a/a.go"), line("a/b/b.go"), line("ab/ab.go"), line("m.go")}},
 		{"Tree", []string{"./a/..."}, []string{line("a/a.go"), line("a/b/b.go")}},
@@ -168,10 +170,10 @@ func TestRequirePatterns(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assertLines(t, check(t, index, tt.patterns...), tt.want)
+			assertLines(t, lint(t, index, tt.patterns...), tt.want)
 		})
 	}
-	_, err := index.Check(stability.CheckArgs{Require: []string{"./nope/..."}})
+	_, err := index.Lint(stability.LintArgs{Require: []string{"./nope/..."}})
 	if !errors.Is(err, stability.ErrNoPackageMatch) {
 		t.Errorf("err = %v, want ErrNoPackageMatch", err)
 	}
