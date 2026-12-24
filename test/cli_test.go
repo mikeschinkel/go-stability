@@ -217,6 +217,19 @@ func TestHelpCommand(t *testing.T) {
 		if got.ExitCode != 0 || !strings.Contains(got.Stdout, "lint") {
 			t.Errorf("%v: exit %d, stdout = %q", words, got.ExitCode, got.Stdout)
 		}
+		if len(words) == 1 && !strings.Contains(got.Stdout, "Version: v") {
+			t.Errorf("%v: stdout = %q, want it to show the version", words, got.Stdout)
+		}
+	}
+}
+
+// TestOwnContracts lints this repository's modules, which follow the spec too.
+func TestOwnContracts(t *testing.T) {
+	for _, dir := range []dt.DirPath{"../stability", "../cmd/gostab"} {
+		got := run(t, dir, "lint")
+		if got.ExitCode != 0 {
+			t.Errorf("%s: exit %d, stdout = %q", dir, got.ExitCode, got.Stdout)
+		}
 	}
 }
 

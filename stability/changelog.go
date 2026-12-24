@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -11,6 +13,10 @@ import (
 
 // ChangelogPath is where a module keeps its changelog, relative to the
 // module's root.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 const ChangelogPath = dt.RelFilepath("CHANGELOG.md")
 
 // unreleased is the heading for changes whose version isn't decided.
@@ -28,11 +34,20 @@ var (
 )
 
 // ChangelogCheck is how a changelog matches what changed.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type ChangelogCheck struct {
+	// Contract: inherit
 	Problems []Problem
 	// Entries is how many entries are missing.
+	//
+	// Contract: inherit
 	Entries int
 	// Content is the changelog with a draft of each missing entry.
+	//
+	// Contract: inherit
 	Content []byte
 }
 
@@ -53,6 +68,10 @@ type changelogReader struct {
 // heading for the version to be released, or under "## Unreleased" until it is
 // decided. The data is empty when the module has no changelog. The date is
 // for the heading of a new section.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c Comparison) CheckChangelog(data []byte, date Date) (check ChangelogCheck) {
 	var spans []string
 	var missing []Change

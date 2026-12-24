@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -7,9 +9,17 @@ import (
 
 // SpecVersion is a version of the Go Stability spec, written vMAJOR.MINOR. It
 // has no patch number, because a patch changes only the spec's wording.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type SpecVersion string
 
 // SpecV0_1 is the first version of the spec.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 const SpecV0_1 SpecVersion = "v0.1"
 
 // specWindow is how many of the spec's latest major versions the tool reads.
@@ -19,6 +29,10 @@ const specWindow = 3
 var publishedSpecs = []SpecVersion{SpecV0_1}
 
 // SpecVersions returns every spec version this package can read, oldest first.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func SpecVersions() []SpecVersion {
 	return SupportedSpecVersions(publishedSpecs)
 }
@@ -26,6 +40,10 @@ func SpecVersions() []SpecVersion {
 // SupportedSpecVersions returns those of the published versions, given oldest
 // first, that belong to the latest major version or the two before it. Before
 // v1.0 every minor version counts as a major one.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func SupportedSpecVersions(published []SpecVersion) (supported []SpecVersion) {
 	var majors []string
 	var major string

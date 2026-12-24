@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -12,7 +14,12 @@ func init() {
 }
 
 // CompareCmd reports changes that break an earlier release's contracts.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type CompareCmd struct {
+	// Contract: inherit
 	*cliutil.CmdBase
 	from    string
 	release string
@@ -20,6 +27,10 @@ type CompareCmd struct {
 }
 
 // NewCompareCmd builds the compare command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewCompareCmd() cliutil.Command {
 	c := &CompareCmd{}
 	c.CmdBase = cliutil.NewCmdBase(cliutil.CmdArgs{
@@ -40,6 +51,10 @@ func NewCompareCmd() cliutil.Command {
 }
 
 // Handle compares the module.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c *CompareCmd) Handle(args cliutil.HandleArgs) (err error) {
 	var dir dt.DirPath
 

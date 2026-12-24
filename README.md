@@ -2,7 +2,7 @@
 
 Stability Contracts and Level Guarantees for Go projects.
 
-**The specification:** [v0.1.0 draft](versions/draft.md)
+**The specification:** [v0.1.0](versions/v0.1.0.md)
 
 
 Provide **explicit, tool-enforceable stability and error contracts** so Go teams working on packages they distribute to other Go developers can evolve APIs without surprising their downstream users.
@@ -66,7 +66,7 @@ package example
 func Open() error { return nil }
 ```
 
-There are six levels: `stable`, `provisional`, `experimental`, `obsolete`, `deprecated` and `internal`. The [specification](versions/draft.md) defines what each one promises, the fields a contract takes, and how much notice a removal needs.
+There are six levels: `stable`, `provisional`, `experimental`, `obsolete`, `deprecated` and `internal`. The [specification](versions/v0.1.0.md) defines what each one promises, the fields a contract takes, and how much notice a removal needs.
 
 ## Tooling
 
@@ -81,11 +81,13 @@ This repository also holds the tooling: a command, `gostab`, and the Go package 
 
 Run the tests with `go test -count=1 ./...` in `test/`. They read this file, the spec and the git tags, which Go's test cache doesn't watch.
 
-**Status:** nothing is tagged yet, so build the command from a clone:
+Install the command with Go 1.27 or later:
 
 ```sh
-cd cmd/gostab && go build -o ~/bin/gostab .
+go install github.com/mikeschinkel/go-stability/cmd/gostab@latest
 ```
+
+`gostab help` shows which version you have. The command, the Go package and the spec are all v0: `gostab` and `stability` mark everything they export `experimental`, so any release may change it.
 
 Run it in the root of the module to read, or name that directory with `--dir`. It parses source without building it, and reads files for every operating system. It leaves out test files, files marked `//go:build ignore`, nested modules, and the directories Go ignores (`vendor`, `testdata`, and names that start with `.` or `_`).
 

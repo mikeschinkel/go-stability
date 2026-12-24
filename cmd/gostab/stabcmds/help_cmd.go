@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -11,12 +13,21 @@ func init() {
 }
 
 // HelpCmd shows help for the app or one command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type HelpCmd struct {
+	// Contract: inherit
 	*cliutil.CmdBase
 	topic []string
 }
 
 // NewHelpCmd builds the help command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewHelpCmd() cliutil.Command {
 	c := &HelpCmd{}
 	c.CmdBase = cliutil.NewCmdBase(cliutil.CmdArgs{
@@ -32,9 +43,14 @@ func NewHelpCmd() cliutil.Command {
 }
 
 // Handle shows the main help, or one command's help.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c *HelpCmd) Handle(args cliutil.HandleArgs) (err error) {
 	if len(c.topic) == 0 {
 		err = cliutil.ShowMainHelp(args.UsageArgs())
+		args.Writer.Printf("Version: %s\n", version())
 		goto end
 	}
 	err = cliutil.ShowCmdHelp(c.topic, args.UsageArgs())

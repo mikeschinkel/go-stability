@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -12,13 +14,22 @@ func init() {
 }
 
 // LintCmd reports every problem with the module's contracts.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type LintCmd struct {
+	// Contract: inherit
 	*cliutil.CmdBase
 	require []string
 	json    bool
 }
 
 // NewLintCmd builds the lint command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewLintCmd() cliutil.Command {
 	c := &LintCmd{}
 	c.CmdBase = cliutil.NewCmdBase(cliutil.CmdArgs{
@@ -38,6 +49,10 @@ func NewLintCmd() cliutil.Command {
 }
 
 // Handle lints the module.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c *LintCmd) Handle(args cliutil.HandleArgs) (err error) {
 	var dir dt.DirPath
 	var config *Config

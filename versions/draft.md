@@ -1,6 +1,6 @@
 # Go Stability Specification
 
-**Version:** v0.1.0, draft
+**Version:** draft of the next version. The latest published version is [v0.1.0](v0.1.0.md).
 
 This document defines the format and meaning of Go Stability contracts. For why it exists and how to use it, see the [README](../README.md).
 
@@ -148,7 +148,7 @@ We chose the "Contract:" comment format as a stake in the ground after consideri
 1. **Readable** - Clear and understandable to developers unfamiliar with the system
 2. **Less pushback** - More likely to be accepted than cryptic or non-standard approaches
 3. **Rigidly-defined structure** - Allows for reliable identification and parsing by tooling
-4. **Open to improvement** - We would happly adopt and even encoursage the Go team or alternative authoritative group to set a standard for this instead of us. 
+4. **Open to improvement** - We would happily adopt and even encourage the Go team or alternative authoritative group to set a standard for this instead of us. 
 5. Alternately, we could move this effort to a community-controlled Github org and establish governance around this approach.
 
 **IMPORTANT:** This is a **rigidly-defined structure**, not freeform text. The format must be followed exactly for tooling to parse it correctly. Think of it like `go:build` directives - specific syntax that tooling depends on.
@@ -345,7 +345,7 @@ A file can have one of these lines, not both.
 - Similar to: Generating code from OpenAPI specifications
 
 **This is a team culture concern, not a dictated choice.** 
-- Both approaches are valid and are inteneded to be supported by tooling. Choose what works best for your workflow.
+- Both approaches are valid and are intended to be supported by tooling. Choose what works best for your workflow.
 
 ## Contracts Beyond Go Symbols
 

@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -12,16 +14,29 @@ import (
 )
 
 // LintArgs is what Lint needs.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type LintArgs struct {
-	Dir     dt.DirPath
+	// Contract: inherit
+	Dir dt.DirPath
+	// Contract: inherit
 	Require []string
-	Config  *Config
-	JSON    bool
-	Writer  cliutil.Writer
+	// Contract: inherit
+	Config *Config
+	// Contract: inherit
+	JSON bool
+	// Contract: inherit
+	Writer cliutil.Writer
 }
 
 // Lint prints every problem with a module's contracts and returns
 // ErrProblemsFound if any is more than a warning. Problems print even with --quiet.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Lint(args LintArgs) (err error) {
 	var index *stability.Index
 	var problems []stability.Problem

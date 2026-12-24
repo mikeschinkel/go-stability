@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -11,17 +13,32 @@ import (
 )
 
 // DraftArgs is what Draft needs.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type DraftArgs struct {
-	Dir     dt.DirPath
+	// Contract: inherit
+	Dir dt.DirPath
+	// Contract: inherit
 	Require []string
-	Config  *Config
+	// Contract: inherit
+	Config *Config
 	// Since is a version, with or without its date: v1.2.0 (2024-01-15).
-	Since  string
-	Write  bool
+	//
+	// Contract: inherit
+	Since string
+	// Contract: inherit
+	Write bool
+	// Contract: inherit
 	Writer cliutil.Writer
 }
 
 // Draft prints which files need contracts, and with Write adds them.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Draft(args DraftArgs) (err error) {
 	var index *stability.Index
 	var since stability.Release

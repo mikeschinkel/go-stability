@@ -38,6 +38,8 @@
 //   - Combine([]error) bundles independent failures into a single error that unwraps
 //     to its members, preserving order.
 
+//stability:none copied from go-doterr
+
 package stability
 
 import (

@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -7,14 +9,24 @@ import (
 )
 
 // WriteIndexArgs is what WriteIndex needs.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type WriteIndexArgs struct {
-	Dir    dt.DirPath
+	// Contract: inherit
+	Dir dt.DirPath
+	// Contract: inherit
 	Writer cliutil.Writer
 }
 
 // WriteIndex writes a module's contract index to standard output as JSON. It
 // warns on standard error when lint would fail, because an invalid value is
 // left out of the index.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func WriteIndex(args WriteIndexArgs) (err error) {
 	var index *stability.Index
 	var problems []stability.Problem

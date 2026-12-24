@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -10,12 +12,21 @@ const dirFlagName = "dir"
 var _ cliutil.Options = (*Options)(nil)
 
 // Options are the global flags.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Options struct {
+	// Contract: inherit
 	*cliutil.GlobalOptions
 	dir string
 }
 
 // NewOptions builds a fresh Options value for each run.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewOptions() cliutil.Options {
 	return &Options{
 		GlobalOptions: cliutil.NewGlobalOptions(cliutil.GlobalOptionsArgs{
@@ -25,6 +36,10 @@ func NewOptions() cliutil.Options {
 }
 
 // FlagDefs declares the app's own global flags.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (o *Options) FlagDefs() []cliutil.FlagDef {
 	return []cliutil.FlagDef{
 		{Name: dirFlagName, Shortcut: 'd', Usage: "Root directory of the Go module to read", DefaultString: ".", String: &o.dir},
@@ -33,6 +48,10 @@ func (o *Options) FlagDefs() []cliutil.FlagDef {
 
 // Dir returns the module's root as the user gave it, so that file names in
 // the output are relative to where the user is.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (o *Options) Dir() (dir dt.DirPath, err error) {
 	return moduleDir(o.dir)
 }

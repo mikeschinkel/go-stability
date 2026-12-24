@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -10,17 +12,31 @@ import (
 )
 
 // CompareArgs is what Compare needs.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type CompareArgs struct {
-	Dir     dt.DirPath
-	Config  *Config
-	From    string // The earlier version, or empty for the latest release.
+	// Contract: inherit
+	Dir dt.DirPath
+	// Contract: inherit
+	Config *Config
+	// Contract: inherit
+	From string // The earlier version, or empty for the latest release.
+	// Contract: inherit
 	Release string // The version to be released, if it is known.
-	JSON    bool
-	Writer  cliutil.Writer
+	// Contract: inherit
+	JSON bool
+	// Contract: inherit
+	Writer cliutil.Writer
 }
 
 // Compare prints every change since an earlier release that breaks one of its
 // contracts, and returns ErrProblemsFound if there are any.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Compare(args CompareArgs) (err error) {
 	var result stability.Comparison
 

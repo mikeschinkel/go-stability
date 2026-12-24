@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -7,15 +9,27 @@ import (
 )
 
 // StatusArgs is what Status needs.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type StatusArgs struct {
-	Dir     dt.DirPath
+	// Contract: inherit
+	Dir dt.DirPath
+	// Contract: inherit
 	Require []string
-	JSON    bool
-	Writer  cliutil.Writer
+	// Contract: inherit
+	JSON bool
+	// Contract: inherit
+	Writer cliutil.Writer
 }
 
 // Status prints how far a module has got with its contracts. Problems with
 // the contracts don't make it fail; that is what Lint is for.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Status(args StatusArgs) (err error) {
 	var index *stability.Index
 	var status stability.Status

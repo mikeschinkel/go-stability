@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -8,23 +10,37 @@ import (
 )
 
 // LintArgs holds the options for Lint.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type LintArgs struct {
 	// Require lists the packages whose every exported symbol must have a
 	// contract, as patterns relative to the module root such as "./..." or
 	// "./extension", or as import paths. A "..." pattern leaves out main
 	// packages and internal directories, which other modules can't import.
 	// With no patterns, Lint requires contracts in every importable package.
+	//
+	// Contract: inherit
 	Require []string
 	// Cover lists the kinds whose every use in the source must have a contract
 	// in the contracts file. Lint can look for text and env. It can't look for
 	// the other kinds, so for them it only needs the file to have a contract.
+	//
+	// Contract: inherit
 	Cover []ContractKind
 	// Today turns on warnings about removals that are due. With no date there
 	// are none.
+	//
+	// Contract: inherit
 	Today Date
 }
 
 // Lint returns every problem with the module's contracts, by file and line.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (x *Index) Lint(args LintArgs) (problems []Problem, err error) {
 	var required []Package
 

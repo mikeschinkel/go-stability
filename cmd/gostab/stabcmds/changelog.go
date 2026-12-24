@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -10,18 +12,32 @@ import (
 )
 
 // ChangelogArgs is what Changelog needs.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type ChangelogArgs struct {
-	Dir     dt.DirPath
-	Config  *Config
-	From    string // The earlier version, or empty for the latest release.
+	// Contract: inherit
+	Dir dt.DirPath
+	// Contract: inherit
+	Config *Config
+	// Contract: inherit
+	From string // The earlier version, or empty for the latest release.
+	// Contract: inherit
 	Release string // The version to be released, if it is known.
-	Write   bool
-	Writer  cliutil.Writer
+	// Contract: inherit
+	Write bool
+	// Contract: inherit
+	Writer cliutil.Writer
 }
 
 // Changelog prints each change since an earlier release that the changelog
 // doesn't name, and returns ErrProblemsFound if there are any. With Write it
 // adds a draft of each entry instead.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Changelog(args ChangelogArgs) (err error) {
 	var result stability.Comparison
 	var data []byte

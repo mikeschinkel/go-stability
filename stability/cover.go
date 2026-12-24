@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -139,6 +141,10 @@ func removalDue(at Problem, c *Contract) Problem {
 }
 
 // CountErrors returns how many of the problems are not just warnings.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func CountErrors(problems []Problem) (count int) {
 	for _, problem := range problems {
 		if !problem.Warning {

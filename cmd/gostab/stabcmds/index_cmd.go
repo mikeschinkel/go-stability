@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -12,11 +14,20 @@ func init() {
 }
 
 // IndexCmd writes the module's contract index.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type IndexCmd struct {
+	// Contract: inherit
 	*cliutil.CmdBase
 }
 
 // NewIndexCmd builds the index command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewIndexCmd() cliutil.Command {
 	return &IndexCmd{
 		CmdBase: cliutil.NewCmdBase(cliutil.CmdArgs{
@@ -29,6 +40,10 @@ func NewIndexCmd() cliutil.Command {
 }
 
 // Handle writes the index.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c *IndexCmd) Handle(args cliutil.HandleArgs) (err error) {
 	var dir dt.DirPath
 

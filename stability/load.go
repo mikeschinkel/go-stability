@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -18,12 +20,20 @@ import (
 const goModFile = dt.RelFilepath("go.mod")
 
 // LoadArgs says what Load reads.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type LoadArgs struct {
 	// Dir is the module's root, the directory that holds its go.mod.
+	//
+	// Contract: inherit
 	Dir dt.DirPath
 	// TextFunctions names more functions whose literal arguments are text that
 	// needs a contract, such as "example.com/term.Printf", or ".Printf" for a
 	// method of that name. The ones in errors, fmt and log are known.
+	//
+	// Contract: inherit
 	TextFunctions []string
 }
 
@@ -32,6 +42,10 @@ type LoadArgs struct {
 // every operating system. It leaves out tests, nested modules, files marked
 // "//go:build ignore", and directories go itself ignores: vendor, testdata,
 // and names that start with "." or "_".
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Load(args LoadArgs) (index *Index, err error) {
 	var files []dt.RelFilepath
 

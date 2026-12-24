@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -12,13 +14,22 @@ func init() {
 }
 
 // StatusCmd counts the module's contracts.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type StatusCmd struct {
+	// Contract: inherit
 	*cliutil.CmdBase
 	require []string
 	json    bool
 }
 
 // NewStatusCmd builds the status command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewStatusCmd() cliutil.Command {
 	c := &StatusCmd{}
 	c.CmdBase = cliutil.NewCmdBase(cliutil.CmdArgs{
@@ -38,6 +49,10 @@ func NewStatusCmd() cliutil.Command {
 }
 
 // Handle counts them.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c *StatusCmd) Handle(args cliutil.HandleArgs) (err error) {
 	var dir dt.DirPath
 

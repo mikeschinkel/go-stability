@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -12,7 +14,12 @@ func init() {
 }
 
 // ChangelogCmd reports changes that the changelog doesn't name.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type ChangelogCmd struct {
+	// Contract: inherit
 	*cliutil.CmdBase
 	from    string
 	release string
@@ -20,6 +27,10 @@ type ChangelogCmd struct {
 }
 
 // NewChangelogCmd builds the changelog command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewChangelogCmd() cliutil.Command {
 	c := &ChangelogCmd{}
 	c.CmdBase = cliutil.NewCmdBase(cliutil.CmdArgs{
@@ -40,6 +51,10 @@ func NewChangelogCmd() cliutil.Command {
 }
 
 // Handle checks the changelog.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c *ChangelogCmd) Handle(args cliutil.HandleArgs) (err error) {
 	var dir dt.DirPath
 

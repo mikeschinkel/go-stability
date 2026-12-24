@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -5,32 +7,59 @@ import (
 )
 
 // CompareArgs says what Compare compares.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type CompareArgs struct {
 	// Dir is the module's root, in a git repository.
+	//
+	// Contract: inherit
 	Dir dt.DirPath
 	// From is the earlier release. When it is empty, Compare takes the newest
 	// one before To.
+	//
+	// Contract: inherit
 	From dt.Version
 	// To is the version about to be released. When it is empty, Compare allows
 	// what a minor release may change.
+	//
+	// Contract: inherit
 	To dt.Version
 	// Today is the day of the release, which removals are checked against.
+	//
+	// Contract: inherit
 	Today Date
 	// TextFunctions is the same as for Load.
+	//
+	// Contract: inherit
 	TextFunctions []string
 }
 
 // Comparison is what changed since an earlier release.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Comparison struct {
 	// From is nil when the module has no earlier release.
-	From *Release   `json:"from"`
-	To   dt.Version `json:"to,omitempty"`
+	//
+	// Contract: inherit
+	From *Release `json:"from"`
+	// Contract: inherit
+	To dt.Version `json:"to,omitempty"`
 	// Contracts is how many contracts the earlier release had.
+	//
+	// Contract: inherit
 	Contracts int `json:"contracts"`
 	// Needs is the smallest release that may hold every change. It is empty
 	// when nothing with a contract changed.
-	Needs    Bump      `json:"needs,omitempty"`
-	Changes  []Change  `json:"changes"`
+	//
+	// Contract: inherit
+	Needs Bump `json:"needs,omitempty"`
+	// Contract: inherit
+	Changes []Change `json:"changes"`
+	// Contract: inherit
 	Problems []Problem `json:"problems"`
 }
 
@@ -38,6 +67,10 @@ type Comparison struct {
 // changes that break a contract that release made. It reads that release from
 // the module's git tags. It never uses the network, so the modules that either
 // version requires must be in the module cache or a vendor directory.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Compare(args CompareArgs) (c Comparison, err error) {
 	var before, after *Index
 	var repo repository

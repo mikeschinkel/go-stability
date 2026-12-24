@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -10,18 +12,34 @@ import (
 )
 
 // The fields a Contract: block can hold.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 const (
-	StabilityField      = "Stability"
-	SinceField          = "Since"
-	DeprecatedField     = "Deprecated"
+	// Contract: inherit
+	StabilityField = "Stability"
+	// Contract: inherit
+	SinceField = "Since"
+	// Contract: inherit
+	DeprecatedField = "Deprecated"
+	// Contract: inherit
 	DeprecatedFromField = "DeprecatedFrom"
-	RemoveAfterField    = "RemoveAfter"
-	RemoveVersionField  = "RemoveVersion"
-	UseInsteadField     = "UseInstead"
-	NoteField           = "Note"
+	// Contract: inherit
+	RemoveAfterField = "RemoveAfter"
+	// Contract: inherit
+	RemoveVersionField = "RemoveVersion"
+	// Contract: inherit
+	UseInsteadField = "UseInstead"
+	// Contract: inherit
+	NoteField = "Note"
 )
 
 // Fields returns every contract field in the order the spec lists them.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func Fields() []string {
 	return []string{
 		StabilityField, SinceField, DeprecatedField, DeprecatedFromField,
@@ -33,15 +51,27 @@ var trailingCommentRegex = regexp.MustCompile(`\s*(^|\s)//.*$`)
 
 // Contract is a symbol's stability contract. A field that is absent, or whose
 // value is invalid, is empty.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Contract struct {
-	Stability      Level      `json:"stability"`
-	Since          *Release   `json:"since,omitempty"`
-	Deprecated     *Release   `json:"deprecated,omitempty"`
-	DeprecatedFrom Level      `json:"deprecated_from,omitempty"`
-	RemoveAfter    Date       `json:"remove_after,omitempty"`
-	RemoveVersion  dt.Version `json:"remove_version,omitempty"`
-	UseInstead     string     `json:"use_instead,omitempty"`
-	Note           string     `json:"note,omitempty"`
+	// Contract: inherit
+	Stability Level `json:"stability"`
+	// Contract: inherit
+	Since *Release `json:"since,omitempty"`
+	// Contract: inherit
+	Deprecated *Release `json:"deprecated,omitempty"`
+	// Contract: inherit
+	DeprecatedFrom Level `json:"deprecated_from,omitempty"`
+	// Contract: inherit
+	RemoveAfter Date `json:"remove_after,omitempty"`
+	// Contract: inherit
+	RemoveVersion dt.Version `json:"remove_version,omitempty"`
+	// Contract: inherit
+	UseInstead string `json:"use_instead,omitempty"`
+	// Contract: inherit
+	Note string `json:"note,omitempty"`
 }
 
 func isField(name string) bool {

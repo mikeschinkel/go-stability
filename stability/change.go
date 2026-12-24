@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -10,33 +12,64 @@ import (
 )
 
 // ChangeKind says how something with a contract changed between two releases.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type ChangeKind string
 
 // The kinds of Change.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 const (
-	Added   ChangeKind = "added"
+	// Contract: inherit
+	Added ChangeKind = "added"
+	// Contract: inherit
 	Removed ChangeKind = "removed"
 	// Broken is a change that can break someone who depends on it.
+	//
+	// Contract: inherit
 	Broken ChangeKind = "broken"
 	// Extended is a change that breaks nobody.
+	//
+	// Contract: inherit
 	Extended ChangeKind = "extended"
 	// Relabeled is a change to the contract itself.
+	//
+	// Contract: inherit
 	Relabeled ChangeKind = "relabeled"
 )
 
 // Change is one difference between two releases in something with a contract.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Change struct {
-	Kind   ChangeKind     `json:"kind"`
-	File   dt.RelFilepath `json:"file"`
-	Line   int            `json:"line,omitempty"` // Zero when it is no longer in the file.
-	Symbol string         `json:"symbol"`
+	// Contract: inherit
+	Kind ChangeKind `json:"kind"`
+	// Contract: inherit
+	File dt.RelFilepath `json:"file"`
+	// Contract: inherit
+	Line int `json:"line,omitempty"` // Zero when it is no longer in the file.
+	// Contract: inherit
+	Symbol string `json:"symbol"`
 	// Package is the import path of a Go symbol's package.
+	//
+	// Contract: inherit
 	Package string `json:"package,omitempty"`
 	// Level is the one in the earlier release, or for something added its
 	// first. It is empty when nothing was promised.
+	//
+	// Contract: inherit
 	Level Level `json:"level,omitempty"`
 	// Needs is the smallest release the change may be part of.
-	Needs   Bump   `json:"needs,omitempty"`
+	//
+	// Contract: inherit
+	Needs Bump `json:"needs,omitempty"`
+	// Contract: inherit
 	Message string `json:"message,omitempty"`
 
 	old, new *Contract

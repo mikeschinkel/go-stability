@@ -6,7 +6,7 @@ require (
 	github.com/mikeschinkel/go-cliutil v0.7.0
 	github.com/mikeschinkel/go-dt v0.8.0
 	github.com/mikeschinkel/go-stability/cmd/gostab v0.0.0
-	github.com/mikeschinkel/go-stability/stability v0.0.0
+	github.com/mikeschinkel/go-stability/stability v0.1.0
 )
 
 require (

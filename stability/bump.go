@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -9,12 +11,23 @@ import (
 )
 
 // Bump is the part of a version that a release raises.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Bump string
 
 // The bumps, from least to most.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 const (
+	// Contract: inherit
 	Patch Bump = "patch"
+	// Contract: inherit
 	Minor Bump = "minor"
+	// Contract: inherit
 	Major Bump = "major"
 )
 

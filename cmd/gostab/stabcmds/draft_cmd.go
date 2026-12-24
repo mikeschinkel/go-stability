@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stabcmds
 
 import (
@@ -12,7 +14,12 @@ func init() {
 }
 
 // DraftCmd writes the first contracts of a module.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type DraftCmd struct {
+	// Contract: inherit
 	*cliutil.CmdBase
 	require []string
 	since   string
@@ -20,6 +27,10 @@ type DraftCmd struct {
 }
 
 // NewDraftCmd builds the draft command.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func NewDraftCmd() cliutil.Command {
 	c := &DraftCmd{}
 	c.CmdBase = cliutil.NewCmdBase(cliutil.CmdArgs{
@@ -40,6 +51,10 @@ func NewDraftCmd() cliutil.Command {
 }
 
 // Handle drafts the contracts.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (c *DraftCmd) Handle(args cliutil.HandleArgs) (err error) {
 	var dir dt.DirPath
 	var config *Config

@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -17,9 +19,17 @@ var (
 )
 
 // Date is a calendar date written YYYY-MM-DD.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Date string
 
 // ParseDate returns s as a Date if it is a real date written YYYY-MM-DD.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func ParseDate(s string) (date Date, err error) {
 	_, err = time.Parse(dateLayout, s)
 	if err != nil {
@@ -32,12 +42,20 @@ end:
 }
 
 // Before reports whether d is earlier than other.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (d Date) Before(other Date) bool {
 	return d < other
 }
 
 // AddMonths returns the same day of the month n months later, or that month's
 // last day when it is shorter: 2024-08-31 plus 6 months is 2025-02-28.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (d Date) AddMonths(n int) (date Date, err error) {
 	var t, first, last time.Time
 
@@ -54,6 +72,10 @@ end:
 }
 
 // ParseVersion returns s as a version if it is written vMAJOR.MINOR.PATCH.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func ParseVersion(s string) (version dt.Version, err error) {
 	if !versionRegex.MatchString(s) {
 		err = NewErr(ErrInvalidVersion, "version", s)
@@ -66,12 +88,22 @@ end:
 
 // Release is a version and the date it was released, written
 // vX.Y.Z (YYYY-MM-DD).
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Release struct {
+	// Contract: inherit
 	Version dt.Version `json:"version"`
-	Date    Date       `json:"date"`
+	// Contract: inherit
+	Date Date `json:"date"`
 }
 
 // ParseRelease returns s as a Release.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func ParseRelease(s string) (release Release, err error) {
 	var parts []string
 	var version dt.Version
@@ -96,11 +128,19 @@ end:
 }
 
 // String returns the release as a contract writes it.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (r Release) String() string {
 	return strings.Join([]string{string(r.Version), " (", string(r.Date), ")"}, "")
 }
 
 // Before reports whether r's version or date is earlier than other's.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (r Release) Before(other Release) bool {
 	return r.Date.Before(other.Date) || versionBefore(r.Version, other.Version)
 }

@@ -1,3 +1,5 @@
+//stability:spec v0.1
+
 package stability
 
 import (
@@ -7,41 +9,78 @@ import (
 )
 
 // DraftArgs holds the options for Draft.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type DraftArgs struct {
 	// Require lists the packages to draft contracts in, in the form
 	// LintArgs.Require takes.
+	//
+	// Contract: inherit
 	Require []string
 	// Cover lists the kinds beyond Go symbols to draft contracts for.
+	//
+	// Contract: inherit
 	Cover []ContractKind
 	// Since is the release that every drafted contract names.
+	//
+	// Contract: inherit
 	Since Release
 }
 
 // Draft is the contracts a module lacks, written into its files' text. Nothing
 // is saved.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type Draft struct {
+	// Contract: inherit
 	Files []DraftFile
 	// Skipped lists what Draft leaves for a person to do.
+	//
+	// Contract: inherit
 	Skipped []DraftSkip
 }
 
 // DraftFile is a file with contracts added.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type DraftFile struct {
-	Path    dt.RelFilepath
+	// Contract: inherit
+	Path dt.RelFilepath
+	// Contract: inherit
 	Content []byte
 	// Contracts is how many contracts were added, those that inherit included.
+	//
+	// Contract: inherit
 	Contracts int
 }
 
 // DraftSkip is something Draft can't write a contract for.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 type DraftSkip struct {
-	File    dt.RelFilepath
-	Line    int
-	Symbol  string
+	// Contract: inherit
+	File dt.RelFilepath
+	// Contract: inherit
+	Line int
+	// Contract: inherit
+	Symbol string
+	// Contract: inherit
 	Message string
 }
 
 // String returns the skip as file:line: symbol: message.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (s DraftSkip) String() string {
 	return Problem{File: s.File, Line: s.Line, Symbol: s.Symbol, Message: s.Message}.position()
 }
@@ -49,6 +88,10 @@ func (s DraftSkip) String() string {
 // Draft writes an experimental contract for everything Lint would report as
 // having none. A member inherits from its parent. An experimental contract
 // promises nothing, so a person still has to decide what to promise.
+//
+// Contract:
+// - Stability: experimental
+// - Since: v0.1.0 (2026-12-24)
 func (x *Index) Draft(args DraftArgs) (draft Draft, err error) {
 	var packages []Package
 	var file DraftFile
